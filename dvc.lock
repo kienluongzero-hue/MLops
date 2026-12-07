@@ -33,9 +33,9 @@ stages:
       size: 425
     - path: src/predictive_maintenance
       hash: md5
-      md5: b5185dd769d94a3f2941b21df15a0b18.dir
-      size: 104891
-      nfiles: 26
+      md5: cc5a0cbc4c74f6c51389f49a4a9154fd.dir
+      size: 129609
+      nfiles: 32
     params:
       params.yaml:
         bootstrap:
@@ -149,3 +149,35 @@ stages:
       hash: md5
       md5: 35983413dfb6a31796274adc9a9d7bc2
       size: 425
+  package:
+    cmd: python -m predictive_maintenance.package
+    deps:
+    - path: artifacts/metrics.json
+      hash: md5
+      md5: 7701c3acab4fd60af38d611c12302fee
+      size: 2816
+    - path: artifacts/model.joblib
+      hash: md5
+      md5: 458494c3a87dbb2b6edd4b79f4d84cae
+      size: 5031576
+    - path: artifacts/reference.csv
+      hash: md5
+      md5: aeb9bddb759cce17331ecbcec49e0704
+      size: 219972
+    - path: data/raw/ai4i2020.csv
+      hash: md5
+      md5: f0adaa9c5e25366c6df1cc2684479871
+      size: 522048
+    - path: src/predictive_maintenance/package.py
+      hash: md5
+      md5: d8bbfcec3e4c8e69f6acbf62fa3dad1c
+      size: 3257
+    - path: src/predictive_maintenance/provenance.py
+      hash: md5
+      md5: fe3bd4f504d4b4900de7a70cacc04cee
+      size: 1164
+    outs:
+    - path: artifacts/model_card.json
+      hash: md5
+      md5: ae6249680c4944b88d6f80896c21586d
+      size: 2530

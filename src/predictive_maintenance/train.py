@@ -6,6 +6,7 @@ from pathlib import Path
 
 import joblib
 import mlflow
+import mlflow.sklearn
 import numpy as np
 import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
@@ -21,6 +22,7 @@ from xgboost import XGBClassifier
 from .config import load_params
 from .evaluate import bootstrap_ci, choose_threshold, cross_validate_oof, evaluate
 from .features import FEATURES, NUMERIC_FEATURES, select_features
+from .provenance import file_md5, git_state
 from .splits import develop_split
 
 DEFAULT_DATA = Path("data/raw/ai4i2020.csv")
@@ -30,6 +32,7 @@ DEFAULT_REFERENCE = Path("artifacts/reference.csv")
 DEFAULT_OOF = Path("artifacts/oof_scores.csv")
 
 # Simplest to most complex: used by the one-standard-error selection rule.
+REGISTERED_MODEL = "predictive-maintenance"
 COMPLEXITY_ORDER = ["logistic_regression", "random_forest", "xgboost"]
 
 
@@ -96,6 +99,17 @@ def select_model(summary, rule):
     return best
 
 
+def flatten(mapping, prefix=""):
+    flat = {}
+    for key, value in mapping.items():
+        name = f"{prefix}{key}"
+        if isinstance(value, dict):
+            flat.update(flatten(value, name + "."))
+        else:
+            flat[name] = value
+    return flat
+
+
 def _oof_probabilities(model, x, y, seed, folds):
     cv = StratifiedKFold(folds, shuffle=True, random_state=seed)
     return cross_val_predict(model, x, y, cv=cv, method="predict_proba")[:, 1]
@@ -143,6 +157,8 @@ def train(
 
     mlflow.set_tracking_uri("sqlite:///mlflow.db")
     mlflow.set_experiment("predictive-maintenance-ai4i")
+    sha, dirty = git_state()
+    provenance = {"git_sha": sha, "git_dirty": str(dirty).lower(), "data_md5": file_md5(data_path)}
     pipelines, runs, comparison, summary = {}, {}, {}, {}
     for name, estimator in candidates(y_dev, params).items():
         pipeline, best_params = tune(make_pipeline(estimator), name, x_dev, y_dev, params)
@@ -156,6 +172,7 @@ def train(
         pipelines[name] = pipeline
         with mlflow.start_run(run_name=name) as run:
             runs[name] = run.info.run_id
+            mlflow.set_tags(provenance)
             mlflow.log_params({"model": name, "seed": seed, "develop_rows": len(x_dev), "cv": f"{folds}x{repeats}"})
             mlflow.log_params({f"best_{key}": value for key, value in best_params.items()})
             mlflow.log_metrics(
@@ -195,6 +212,18 @@ def train(
     pd.DataFrame({"label": y_dev.to_numpy(), "probability": final_oof}).to_csv(oof_path, index=False)
     with mlflow.start_run(run_id=runs[selected]):
         mlflow.log_params({"selected": True, "calibrated": calibration["applied"]})
+        mlflow.log_params({f"p.{k}": v for k, v in flatten(params).items() if not k.startswith(("search.", "data."))})
+        mlflow.log_dict(comparison, "cv_comparison.json")
+        info = mlflow.sklearn.log_model(
+            final_model,
+            name="model",
+            signature=mlflow.models.infer_signature(x_dev.head(50), final_model.predict_proba(x_dev.head(50))[:, 1]),
+            input_example=x_dev.head(3),
+            registered_model_name=REGISTERED_MODEL,
+            serialization_format="cloudpickle",
+        )
+        client = mlflow.MlflowClient()
+        client.set_registered_model_alias(REGISTERED_MODEL, "champion", info.registered_model_version)
         mlflow.log_metrics(
             {f"test_{key}": value for key, value in test_metrics.items() if isinstance(value, (int, float))}
             | {

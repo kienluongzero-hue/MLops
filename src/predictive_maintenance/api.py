@@ -1,16 +1,21 @@
 """HTTP prediction service for the selected model."""
 
+import logging
 import os
+import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="Predictive Maintenance API", version="0.1.0")
+from .bundle import BundleError, ModelBundle
+
+app = FastAPI(title="Predictive Maintenance API", version="0.2.0")
+log = logging.getLogger("predictive_maintenance.api")
+MAX_BATCH = 1000
 
 
 class MachineReading(BaseModel):
@@ -22,41 +27,70 @@ class MachineReading(BaseModel):
     tool_wear: int = Field(ge=0)
 
 
+class BatchRequest(BaseModel):
+    readings: list[MachineReading] = Field(min_length=1, max_length=MAX_BATCH)
+
+
 @lru_cache(maxsize=1)
 def load_model():
-    path = Path(os.getenv("MODEL_PATH", "artifacts/model.joblib"))
-    if not path.is_file():
-        raise FileNotFoundError(f"Model artifact not found at {path}. Run training first.")
-    return joblib.load(path)
+    return ModelBundle.load(Path(os.getenv("MODEL_PATH", "artifacts/model.joblib")))
+
+
+def _bundle():
+    try:
+        return load_model()
+    except BundleError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+def _row(reading):
+    return {
+        "Type": reading.type,
+        "Air temperature [K]": reading.air_temperature,
+        "Process temperature [K]": reading.process_temperature,
+        "Rotational speed [rpm]": reading.rotational_speed,
+        "Torque [Nm]": reading.torque,
+        "Tool wear [min]": reading.tool_wear,
+    }
+
+
+def _score(bundle, readings):
+    rows = [_row(reading) for reading in readings]
+    started = time.perf_counter()
+    probabilities = bundle.model.predict_proba(pd.DataFrame(rows))[:, 1]
+    log.info(
+        "scored rows=%d latency_ms=%.1f version=%s", len(rows), (time.perf_counter() - started) * 1000, bundle.version
+    )
+    return [
+        {
+            "failure_probability": float(probability),
+            "predicted_failure": bool(probability >= bundle.threshold),
+            "threshold": float(bundle.threshold),
+            "model_version": bundle.version,
+            "out_of_range": bundle.out_of_range(row),
+        }
+        for probability, row in zip(probabilities, rows, strict=True)
+    ]
 
 
 @app.get("/health")
 def health():
-    try:
-        load_model()
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    """Liveness: the process is up. Does not require the model."""
     return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready():
+    """Readiness: the model artifact loads and matches the serving contract."""
+    bundle = _bundle()
+    return {"status": "ok", "model_version": bundle.version}
 
 
 @app.post("/predict")
 def predict(reading: MachineReading):
-    try:
-        bundle = load_model()
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    frame = pd.DataFrame(
-        [
-            {
-                "Type": reading.type,
-                "Air temperature [K]": reading.air_temperature,
-                "Process temperature [K]": reading.process_temperature,
-                "Rotational speed [rpm]": reading.rotational_speed,
-                "Torque [Nm]": reading.torque,
-                "Tool wear [min]": reading.tool_wear,
-            }
-        ]
-    )
-    probability = float(bundle["model"].predict_proba(frame)[:, 1][0])
-    threshold = float(bundle["threshold"])
-    return {"failure_probability": probability, "predicted_failure": probability >= threshold, "threshold": threshold}
+    return _score(_bundle(), [reading])[0]
+
+
+@app.post("/predict/batch")
+def predict_batch(request: BatchRequest):
+    return {"predictions": _score(_bundle(), request.readings)}

@@ -41,3 +41,14 @@ stages:
       - artifacts/oof_scores.csv
     metrics:
       - artifacts/metrics.json
+  package:
+    cmd: python -m predictive_maintenance.package
+    deps:
+      - artifacts/model.joblib
+      - artifacts/metrics.json
+      - artifacts/reference.csv
+      - data/raw/ai4i2020.csv
+      - src/predictive_maintenance/package.py
+      - src/predictive_maintenance/provenance.py
+    outs:
+      - artifacts/model_card.json

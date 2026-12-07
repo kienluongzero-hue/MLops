@@ -3,8 +3,28 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from predictive_maintenance.api import app, load_model
+from predictive_maintenance.api import MAX_BATCH, app, load_model
+from predictive_maintenance.bundle import ModelBundle
 from predictive_maintenance.features import FEATURES, select_features
+
+PAYLOAD = {
+    "type": "L",
+    "air_temperature": 298.1,
+    "process_temperature": 308.6,
+    "rotational_speed": 1551,
+    "torque": 42.8,
+    "tool_wear": 0,
+}
+
+
+class FakeModel:
+    def predict_proba(self, frame):
+        assert list(frame.columns) == FEATURES
+        return np.tile([0.2, 0.8], (len(frame), 1))
+
+
+def _bundle(card=None):
+    return ModelBundle(FakeModel(), 0.6, list(FEATURES), card or {"model_version": "abc-123"})
 
 
 def test_failure_mode_labels_never_become_features():
@@ -36,31 +56,55 @@ def test_missing_feature_fails_before_training():
         select_features(pd.DataFrame({"Machine failure": [0]}))
 
 
-def test_api_returns_probability_and_decision(monkeypatch):
-    class FakeModel:
-        def predict_proba(self, frame):
-            assert list(frame.columns) == FEATURES
-            return np.array([[0.2, 0.8]])
-
-    monkeypatch.setattr("predictive_maintenance.api.load_model", lambda: {"model": FakeModel(), "threshold": 0.6})
-    response = TestClient(app).post(
-        "/predict",
-        json={
-            "type": "L",
-            "air_temperature": 298.1,
-            "process_temperature": 308.6,
-            "rotational_speed": 1551,
-            "torque": 42.8,
-            "tool_wear": 0,
-        },
-    )
+def test_api_returns_probability_decision_and_version(monkeypatch):
+    monkeypatch.setattr("predictive_maintenance.api.load_model", lambda: _bundle())
+    response = TestClient(app).post("/predict", json=PAYLOAD)
     assert response.status_code == 200
-    assert response.json() == {"failure_probability": 0.8, "predicted_failure": True, "threshold": 0.6}
+    assert response.json() == {
+        "failure_probability": 0.8,
+        "predicted_failure": True,
+        "threshold": 0.6,
+        "model_version": "abc-123",
+        "out_of_range": [],
+    }
 
 
-def test_health_reports_missing_artifact(monkeypatch):
+def test_api_flags_inputs_outside_training_range(monkeypatch):
+    card = {"model_version": "v", "input_ranges": {"Torque [Nm]": [10.0, 60.0]}}
+    monkeypatch.setattr("predictive_maintenance.api.load_model", lambda: _bundle(card))
+    body = TestClient(app).post("/predict", json={**PAYLOAD, "torque": 99.0}).json()
+    assert body["out_of_range"] == ["Torque [Nm]"]
+
+
+def test_batch_endpoint_scores_every_row_and_limits_size(monkeypatch):
+    monkeypatch.setattr("predictive_maintenance.api.load_model", lambda: _bundle())
+    client = TestClient(app)
+    ok = client.post("/predict/batch", json={"readings": [PAYLOAD, PAYLOAD, PAYLOAD]})
+    assert ok.status_code == 200 and len(ok.json()["predictions"]) == 3
+    assert client.post("/predict/batch", json={"readings": []}).status_code == 422
+    assert client.post("/predict/batch", json={"readings": [PAYLOAD] * (MAX_BATCH + 1)}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("type", "X"),
+        ("air_temperature", 0),
+        ("rotational_speed", -5),
+        ("torque", -1),
+        ("tool_wear", -1),
+    ],
+)
+def test_invalid_input_is_rejected(monkeypatch, field, value):
+    monkeypatch.setattr("predictive_maintenance.api.load_model", lambda: _bundle())
+    assert TestClient(app).post("/predict", json={**PAYLOAD, field: value}).status_code == 422
+
+
+def test_health_is_liveness_and_ready_reports_missing_artifact(monkeypatch):
     load_model.cache_clear()
     monkeypatch.setenv("MODEL_PATH", "missing-model.joblib")
-    response = TestClient(app).get("/health")
-    assert response.status_code == 503
+    client = TestClient(app)
+    assert client.get("/health").status_code == 200
+    assert client.get("/ready").status_code == 503
+    assert client.post("/predict", json=PAYLOAD).status_code == 503
     load_model.cache_clear()

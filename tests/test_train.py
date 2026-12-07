@@ -59,3 +59,45 @@ def test_xgboost_class_weight_is_derived_from_data(fast_params):
 
     y = pd.Series([0] * 90 + [1] * 10)
     assert candidates(y, fast_params)["xgboost"].get_params()["scale_pos_weight"] == pytest.approx(9.0)
+
+
+def test_mlflow_run_is_traceable_and_model_registered(trained):
+    import mlflow
+
+    root, result = trained
+    mlflow.set_tracking_uri(f"sqlite:///{root / 'mlflow.db'}")
+    client = mlflow.MlflowClient()
+    version = client.get_model_version_by_alias("predictive-maintenance", "champion")
+    run = client.get_run(version.run_id)
+    assert {"git_sha", "git_dirty", "data_md5"} <= set(run.data.tags)
+    assert run.data.params["selected"] == "True"
+    assert run.data.metrics["test_average_precision"] == pytest.approx(result["test"]["average_precision"])
+
+
+def test_pipeline_can_overfit_a_tiny_sample(synthetic_frame):
+    """Debugging sanity check from the course: if a flexible model cannot fit 60 rows, the pipeline is broken."""
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.metrics import average_precision_score
+
+    from predictive_maintenance.features import select_features
+    from predictive_maintenance.train import make_pipeline
+
+    x, y = select_features(synthetic_frame)
+    positives = y[y == 1].index[:15]
+    negatives = y[y == 0].index[:45]
+    index = positives.union(negatives)
+    model = make_pipeline(RandomForestClassifier(n_estimators=100, random_state=0)).fit(x.loc[index], y.loc[index])
+    assert average_precision_score(y.loc[index], model.predict_proba(x.loc[index])[:, 1]) > 0.99
+
+
+@pytest.mark.parametrize("model_name", ["logistic_regression", "random_forest", "xgboost"])
+def test_each_candidate_outputs_valid_probabilities(model_name, synthetic_frame, fast_params):
+    from predictive_maintenance.features import select_features
+    from predictive_maintenance.train import make_pipeline
+
+    x, y = select_features(synthetic_frame)
+    model = make_pipeline(candidates(y, fast_params)[model_name]).fit(x.head(600), y.head(600))
+    proba = model.predict_proba(x.tail(100))
+    assert proba.shape == (100, 2)
+    assert ((proba >= 0) & (proba <= 1)).all()
+    assert proba.sum(axis=1) == pytest.approx(1.0)
