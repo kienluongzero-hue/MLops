@@ -8,15 +8,17 @@ import numpy as np
 import pandas as pd
 from scipy.stats import ks_2samp
 
+from .config import load_params
 from .features import FEATURES, NUMERIC_FEATURES
 
 DEFAULT_REFERENCE = Path("artifacts/reference.csv")
 DEFAULT_OUTPUT = Path("artifacts/monitoring/report.json")
 CATEGORIES = ("L", "M", "H")
-MIN_ROWS = 100
-KS_THRESHOLD = 0.20
-P_VALUE_THRESHOLD = 0.01
-TV_THRESHOLD = 0.10
+_MONITOR = load_params()["monitor"]
+MIN_ROWS = _MONITOR["min_rows"]
+KS_THRESHOLD = _MONITOR["ks_threshold"]
+P_VALUE_THRESHOLD = _MONITOR["p_value_threshold"]
+TV_THRESHOLD = _MONITOR["tv_threshold"]
 
 
 def _read_features(path):
@@ -55,10 +57,13 @@ def compare(reference_path, current_path, output_path=DEFAULT_OUTPUT):
         tv_distance = None
         type_drift = False
     else:
-        tv_distance = float(sum(
-            abs(reference_frequencies.get(category, 0.0) - current_frequencies.get(category, 0.0))
-            for category in CATEGORIES
-        ) / 2)
+        tv_distance = float(
+            sum(
+                abs(reference_frequencies.get(category, 0.0) - current_frequencies.get(category, 0.0))
+                for category in CATEGORIES
+            )
+            / 2
+        )
         type_drift = tv_distance >= TV_THRESHOLD
     features["Type"] = {
         "method": "total_variation_distance",
@@ -116,7 +121,11 @@ def compare(reference_path, current_path, output_path=DEFAULT_OUTPUT):
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(json.dumps({key: report[key] for key in ("status", "current_rows", "drifted_features", "quality_issues")}, indent=2))
+    print(
+        json.dumps(
+            {key: report[key] for key in ("status", "current_rows", "drifted_features", "quality_issues")}, indent=2
+        )
+    )
     return report
 
 

@@ -12,7 +12,7 @@ Dự đoán khả năng máy công nghiệp bị hỏng từ thông số vận h
 
 **D. Mô hình dự kiến.** Logistic Regression (mốc so sánh), Random Forest và XGBoost. Mô hình được chọn bằng average precision trên tập validation. Tập test chỉ dùng một lần để báo cáo cuối cùng.
 
-**Môi trường:** Python 3.11–3.13, Docker, chạy trên máy cá nhân; không cần GPU hay dịch vụ đám mây.
+**Môi trường:** Python 3.12–3.13, Docker, chạy trên máy cá nhân; không cần GPU hay dịch vụ đám mây.
 
 ## Thiết kế
 
@@ -31,7 +31,21 @@ Chỉ sáu đặc trưng cảm biến và loại sản phẩm được dùng đ�
 
 Với seed 42, tỷ lệ hỏng là 3,39%. Chia dữ liệu thành 6.400 bản ghi train, 1.600 validation và 2.000 test. Kết quả PR-AUC trên validation: Logistic Regression **0,420**, Random Forest **0,712**, XGBoost **0,780**. XGBoost được chọn với ngưỡng cảnh báo 0,15; trên test đạt PR-AUC **0,825**, precision **0,614**, recall **0,794** (54 lỗi phát hiện, 14 lỗi bỏ sót, 34 cảnh báo nhầm). Số liệu đầy đủ được tạo lại ở `artifacts/metrics.json`.
 
-## Chạy trên máy cá nhân
+## Chạy nhanh (Linux / macOS / WSL)
+
+```bash
+make setup        # tạo .venv và cài phụ thuộc
+dvc pull          # lấy dữ liệu + mô hình từ remote cục bộ ../dvc-store (nếu có)
+make train        # dvc repro: download → validate → train
+make test         # pytest + coverage
+make lint         # ruff
+make api          # http://127.0.0.1:8000
+make docker       # build và chạy container (cần artifacts/ đã huấn luyện)
+```
+
+Tham số (seed, kích thước chia, siêu tham số mô hình, ngưỡng giám sát) nằm trong `params.yaml`; DVC chỉ chạy lại stage bị ảnh hưởng khi bạn đổi chúng, ví dụ `dvc exp run -S models.xgboost.max_depth=6`. Dùng `dvc metrics show` và `dvc params diff` để so sánh. File tải về được kiểm tra SHA-256 theo `data.sha256`; nếu UCI đổi dữ liệu, bước `download` dừng với lỗi rõ ràng. Số liệu baseline trước cải tiến lưu ở `reports/baseline_metrics.json`.
+
+## Chạy trên máy cá nhân (Windows PowerShell)
 
 ```powershell
 python -m venv .venv

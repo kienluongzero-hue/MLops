@@ -13,3 +13,5 @@ mlflow.db
 .dvc/config.local
 latex-report/build/
 tmp/
+.coverage
+.ruff_cache/

@@ -5,8 +5,12 @@ stages:
     deps:
     - path: src/predictive_maintenance/data.py
       hash: md5
-      md5: 18cf337a1f9406915e489ecc02bbb166
-      size: 1163
+      md5: 9e0e253a21f5f42803e53799dbe6a7fd
+      size: 1902
+    params:
+      params.yaml:
+        data.sha256: 
+          dc6630cd9b1f0f853922fad78a1b6436570d3f1ec863f1dd5c4340ac56bc8a8e
     outs:
     - path: data/raw/ai4i2020.csv
       hash: md5
@@ -21,30 +25,70 @@ stages:
       size: 522048
     - path: pyproject.toml
       hash: md5
-      md5: d45357e3f004fd55bb50fa66b20c7571
-      size: 697
+      md5: 7130f434079f09cc19f41536d85063ed
+      size: 879
+    - path: reports/data_validation.json
+      hash: md5
+      md5: 35983413dfb6a31796274adc9a9d7bc2
+      size: 425
+    - path: src/predictive_maintenance
+      hash: md5
+      md5: 4dd275bd3e4a3fc2cb63ccd5ce83073e.dir
+      size: 62627
+      nfiles: 20
+    params:
+      params.yaml:
+        models:
+          logistic_regression:
+            max_iter: 1000
+          random_forest:
+            n_estimators: 200
+            min_samples_leaf: 2
+          xgboost:
+            n_estimators: 250
+            max_depth: 4
+            learning_rate: 0.05
+            subsample: 0.9
+            colsample_bytree: 0.9
+        seed: 42
+        split:
+          test_size: 0.2
+          validation_size: 0.2
+    outs:
+    - path: artifacts/metrics.json
+      hash: md5
+      md5: 7cf01377f90a6a5cdf7d065bbb7673fb
+      size: 1727
+    - path: artifacts/model.joblib
+      hash: md5
+      md5: 67d62c7a5b442c2ec7d3ed0beeb15ae5
+      size: 383556
+    - path: artifacts/reference.csv
+      hash: md5
+      md5: 350d797913ad61777342858d00817458
+      size: 175976
+  validate:
+    cmd: python -m predictive_maintenance.validate
+    deps:
+    - path: data/raw/ai4i2020.csv
+      hash: md5
+      md5: f0adaa9c5e25366c6df1cc2684479871
+      size: 522048
     - path: src/predictive_maintenance/features.py
       hash: md5
       md5: 3991e139c42e32f2d1e7d8b1ff3c5de0
       size: 972
-    - path: src/predictive_maintenance/splits.py
+    - path: src/predictive_maintenance/validate.py
       hash: md5
-      md5: ad2c1bc644b9ee388588576461564602
-      size: 536
-    - path: src/predictive_maintenance/train.py
-      hash: md5
-      md5: 0604314ed5ce08724626b3e6a960b7d2
-      size: 6444
+      md5: 44f4a84f958eb70dec83eb9db2b42cc8
+      size: 2102
+    params:
+      params.yaml:
+        validate:
+          min_failure_rate: 0.01
+          max_failure_rate: 0.1
     outs:
-    - path: artifacts/metrics.json
+    - path: reports/data_validation.json
       hash: md5
-      md5: 2a63c78202850918bd50ae17e68d4c6b
-      size: 1776
-    - path: artifacts/model.joblib
-      hash: md5
-      md5: c508dbd594a2ac6bad2b72adac4d3ffb
-      size: 376709
-    - path: artifacts/reference.csv
-      hash: md5
-      md5: 5ddd9f9d79d2c1bcad61c6818c7da3b2
-      size: 182377
+      md5: 35983413dfb6a31796274adc9a9d7bc2
+      size: 425

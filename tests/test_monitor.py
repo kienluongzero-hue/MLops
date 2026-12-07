@@ -7,14 +7,16 @@ from predictive_maintenance.monitor import compare
 def _reference():
     rng = np.random.default_rng(42)
     rows = 300
-    return pd.DataFrame({
-        "Type": rng.choice(["L", "M", "H"], size=rows, p=[0.5, 0.3, 0.2]),
-        "Air temperature [K]": rng.normal(300, 2, rows),
-        "Process temperature [K]": rng.normal(310, 2, rows),
-        "Rotational speed [rpm]": rng.normal(1500, 100, rows),
-        "Torque [Nm]": rng.normal(40, 10, rows),
-        "Tool wear [min]": rng.integers(0, 240, rows),
-    })
+    return pd.DataFrame(
+        {
+            "Type": rng.choice(["L", "M", "H"], size=rows, p=[0.5, 0.3, 0.2]),
+            "Air temperature [K]": rng.normal(300, 2, rows),
+            "Process temperature [K]": rng.normal(310, 2, rows),
+            "Rotational speed [rpm]": rng.normal(1500, 100, rows),
+            "Torque [Nm]": rng.normal(40, 10, rows),
+            "Tool wear [min]": rng.integers(0, 240, rows),
+        }
+    )
 
 
 def _compare(tmp_path, reference, current):

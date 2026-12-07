@@ -24,8 +24,9 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from xgboost import XGBClassifier
 
+from .config import load_params
 from .features import FEATURES, NUMERIC_FEATURES, select_features
-from .splits import SEED, split_dataset
+from .splits import split_dataset
 
 DEFAULT_DATA = Path("data/raw/ai4i2020.csv")
 DEFAULT_MODEL = Path("artifacts/model.joblib")
@@ -44,15 +45,17 @@ def make_pipeline(estimator):
 
 
 def candidates():
+    params = load_params()
+    seed = params["seed"]
+    models = params["models"]
     return {
-        "logistic_regression": LogisticRegression(max_iter=1000, class_weight="balanced", random_state=SEED),
+        "logistic_regression": LogisticRegression(
+            class_weight="balanced", random_state=seed, **models["logistic_regression"]
+        ),
         "random_forest": RandomForestClassifier(
-            n_estimators=200, min_samples_leaf=2, class_weight="balanced_subsample", random_state=SEED, n_jobs=-1
+            class_weight="balanced_subsample", random_state=seed, n_jobs=-1, **models["random_forest"]
         ),
-        "xgboost": XGBClassifier(
-            n_estimators=250, max_depth=4, learning_rate=0.05, subsample=0.9,
-            colsample_bytree=0.9, eval_metric="logloss", random_state=SEED, n_jobs=-1,
-        ),
+        "xgboost": XGBClassifier(eval_metric="logloss", random_state=seed, n_jobs=-1, **models["xgboost"]),
     }
 
 
@@ -79,7 +82,9 @@ def evaluate(y_true, probabilities, threshold):
     }
 
 
-def train(data_path=DEFAULT_DATA, model_path=DEFAULT_MODEL, metrics_path=DEFAULT_METRICS, reference_path=DEFAULT_REFERENCE):
+def train(
+    data_path=DEFAULT_DATA, model_path=DEFAULT_MODEL, metrics_path=DEFAULT_METRICS, reference_path=DEFAULT_REFERENCE
+):
     frame = pd.read_csv(data_path)
     x, y = select_features(frame)
     if len(frame) < 100 or y.sum() < 10:
@@ -94,7 +99,14 @@ def train(data_path=DEFAULT_DATA, model_path=DEFAULT_MODEL, metrics_path=DEFAULT
     for name, estimator in candidates().items():
         model = make_pipeline(estimator)
         with mlflow.start_run(run_name=name):
-            mlflow.log_params({"model": name, "seed": SEED, "train_rows": len(x_train), "validation_rows": len(x_validation)})
+            mlflow.log_params(
+                {
+                    "model": name,
+                    "seed": load_params()["seed"],
+                    "train_rows": len(x_train),
+                    "validation_rows": len(x_validation),
+                }
+            )
             model.fit(x_train, y_train)
             probabilities = model.predict_proba(x_validation)[:, 1]
             threshold = choose_threshold(y_validation, probabilities)

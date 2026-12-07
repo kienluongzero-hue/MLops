@@ -1,9 +1,16 @@
 .git
 .venv
 .dvc
+.github
+.pytest_cache
+.ruff_cache
 data
 artifacts
 mlruns
+mlflow.db
 tests
+latex-report
+output
+reports
 __pycache__
 *.pyc

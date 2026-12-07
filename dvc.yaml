@@ -3,17 +3,34 @@ stages:
     cmd: python -m predictive_maintenance.data
     deps:
       - src/predictive_maintenance/data.py
+    params:
+      - data.sha256
     outs:
       - data/raw/ai4i2020.csv
+  validate:
+    cmd: python -m predictive_maintenance.validate
+    deps:
+      - data/raw/ai4i2020.csv
+      - src/predictive_maintenance/validate.py
+      - src/predictive_maintenance/features.py
+    params:
+      - validate
+    outs:
+      - reports/data_validation.json:
+          cache: false
   train:
     cmd: python -m predictive_maintenance.train
     deps:
       - data/raw/ai4i2020.csv
-      - src/predictive_maintenance/train.py
-      - src/predictive_maintenance/features.py
-      - src/predictive_maintenance/splits.py
+      - reports/data_validation.json
+      - src/predictive_maintenance
       - pyproject.toml
+    params:
+      - seed
+      - split
+      - models
     outs:
       - artifacts/model.joblib
-      - artifacts/metrics.json
       - artifacts/reference.csv
+    metrics:
+      - artifacts/metrics.json

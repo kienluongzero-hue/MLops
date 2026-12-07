@@ -45,14 +45,18 @@ def predict(reading: MachineReading):
         bundle = load_model()
     except FileNotFoundError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    frame = pd.DataFrame([{
-        "Type": reading.type,
-        "Air temperature [K]": reading.air_temperature,
-        "Process temperature [K]": reading.process_temperature,
-        "Rotational speed [rpm]": reading.rotational_speed,
-        "Torque [Nm]": reading.torque,
-        "Tool wear [min]": reading.tool_wear,
-    }])
+    frame = pd.DataFrame(
+        [
+            {
+                "Type": reading.type,
+                "Air temperature [K]": reading.air_temperature,
+                "Process temperature [K]": reading.process_temperature,
+                "Rotational speed [rpm]": reading.rotational_speed,
+                "Torque [Nm]": reading.torque,
+                "Tool wear [min]": reading.tool_wear,
+            }
+        ]
+    )
     probability = float(bundle["model"].predict_proba(frame)[:, 1][0])
     threshold = float(bundle["threshold"])
     return {"failure_probability": probability, "predicted_failure": probability >= threshold, "threshold": threshold}
