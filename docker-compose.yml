@@ -1,0 +1,21 @@
+# API plus Prometheus. Train first (dvc repro) so ./artifacts contains the model and its card.
+services:
+  api:
+    build: .
+    image: predictive-maintenance-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+    depends_on:
+      - api
+    restart: unless-stopped

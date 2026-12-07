@@ -100,3 +100,30 @@ def test_ci_report_renders_markdown_from_real_metrics(trained):
     root, _ = trained
     text = render(json.loads((root / "metrics.json").read_text()))
     assert text.startswith("## Model report") and "| Actually failed |" in text and "95% CI" in text
+
+
+def test_params_are_found_from_any_working_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("PARAMS_FILE", raising=False)
+    assert load_params()["seed"] == 42
+
+
+def _key_paths(mapping, prefix=""):
+    paths = set()
+    for key, value in mapping.items():
+        paths.add(prefix + key)
+        if isinstance(value, dict):
+            paths |= _key_paths(value, prefix + key + ".")
+    return paths
+
+
+def test_ci_params_have_the_same_keys_as_main_params():
+    """CI runs with params.ci.yaml; a key missing there only fails on GitHub, so check parity here."""
+    from pathlib import Path
+
+    import yaml
+
+    root = Path(__file__).resolve().parents[1]
+    main = yaml.safe_load((root / "params.yaml").read_text())
+    ci = yaml.safe_load((root / "params.ci.yaml").read_text())
+    assert _key_paths(main) == _key_paths(ci)

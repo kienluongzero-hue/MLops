@@ -140,6 +140,8 @@
           "p_value": 0.741292447757983,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
+          "psi": 0.017794316310678022,
+          "psi_threshold": 0.2,
           "reference_mean": 300.00545,
           "current_mean": 299.907,
           "invalid_rows": 0,
@@ -151,6 +153,8 @@
           "p_value": 0.44901489557205915,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
+          "psi": 0.016663894708402856,
+          "psi_threshold": 0.2,
           "reference_mean": 310.0060625,
           "current_mean": 309.915,
           "invalid_rows": 0,
@@ -162,6 +166,8 @@
           "p_value": 0.46123707542914644,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
+          "psi": 0.016363259560326703,
+          "psi_threshold": 0.2,
           "reference_mean": 1539.356875,
           "current_mean": 1533.942,
           "invalid_rows": 0,
@@ -173,6 +179,8 @@
           "p_value": 0.347430223959575,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
+          "psi": 0.017265393833602264,
+          "psi_threshold": 0.2,
           "reference_mean": 40.0033625,
           "current_mean": 40.285,
           "invalid_rows": 0,
@@ -184,12 +192,37 @@
           "p_value": 0.12446985569212944,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
+          "psi": 0.05228491484799621,
+          "psi_threshold": 0.2,
           "reference_mean": 107.685,
           "current_mean": 112.316,
           "invalid_rows": 0,
           "drift_detected": false
         }
-      }
+      },
+      "predictions": {
+        "method": "banded_psi + alert_rate_ratio",
+        "bands": [
+          0.01,
+          0.05,
+          0.2,
+          0.5
+        ],
+        "ks_statistic_info": 0.22537500000000002,
+        "p_value": 1.835986401892742e-21,
+        "threshold": 0.19999999999999996,
+        "reference_alert_rate": 0.04025,
+        "current_alert_rate": 0.036,
+        "alert_rate_bounds": [
+          0.020125,
+          0.0805
+        ],
+        "psi": 0.020917695673594822,
+        "score_drift_detected": false,
+        "alert_rate_drift_detected": false,
+        "drift_detected": false
+      },
+      "model_version": "0bf9cbe3-f0adaa9c"
     },
     "shifted": {
       "reference_rows": 8000,
@@ -198,7 +231,8 @@
       "drifted_features": [
         "Type",
         "Air temperature [K]",
-        "Torque [Nm]"
+        "Torque [Nm]",
+        "prediction_scores"
       ],
       "data_quality_alert": false,
       "quality_issues": {},
@@ -217,6 +251,8 @@
           "p_value": 5.012418039412441e-274,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
+          "psi": 5.44076758521661,
+          "psi_threshold": 0.2,
           "reference_mean": 300.00545,
           "current_mean": 304.907,
           "invalid_rows": 0,
@@ -228,6 +264,8 @@
           "p_value": 0.44901489557205915,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
+          "psi": 0.016663894708402856,
+          "psi_threshold": 0.2,
           "reference_mean": 310.0060625,
           "current_mean": 309.915,
           "invalid_rows": 0,
@@ -239,6 +277,8 @@
           "p_value": 0.46123707542914644,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
+          "psi": 0.016363259560326703,
+          "psi_threshold": 0.2,
           "reference_mean": 1539.356875,
           "current_mean": 1533.942,
           "invalid_rows": 0,
@@ -250,6 +290,8 @@
           "p_value": 1.6370472389867366e-68,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
+          "psi": 1.0468613773891617,
+          "psi_threshold": 0.2,
           "reference_mean": 40.0033625,
           "current_mean": 50.285,
           "invalid_rows": 0,
@@ -261,12 +303,37 @@
           "p_value": 0.12446985569212944,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
+          "psi": 0.05228491484799621,
+          "psi_threshold": 0.2,
           "reference_mean": 107.685,
           "current_mean": 112.316,
           "invalid_rows": 0,
           "drift_detected": false
         }
-      }
+      },
+      "predictions": {
+        "method": "banded_psi + alert_rate_ratio",
+        "bands": [
+          0.01,
+          0.05,
+          0.2,
+          0.5
+        ],
+        "ks_statistic_info": 0.430625,
+        "p_value": 1.456184788040902e-79,
+        "threshold": 0.19999999999999996,
+        "reference_alert_rate": 0.04025,
+        "current_alert_rate": 0.234,
+        "alert_rate_bounds": [
+          0.020125,
+          0.0805
+        ],
+        "psi": 0.5721104721298471,
+        "score_drift_detected": true,
+        "alert_rate_drift_detected": true,
+        "drift_detected": true
+      },
+      "model_version": "0bf9cbe3-f0adaa9c"
     }
   }
 }

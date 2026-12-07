@@ -1,0 +1,19 @@
+groups:
+  - name: predictive-maintenance
+    rules:
+      - alert: ApiDown
+        expr: up{job="predictive-maintenance-api"} == 0
+        for: 1m
+      - alert: HighErrorRate
+        expr: sum(rate(pm_http_requests_total{status=~"5.."}[5m])) / sum(rate(pm_http_requests_total[5m])) > 0.05
+        for: 5m
+      - alert: SlowPredictions
+        expr: histogram_quantile(0.95, sum(rate(pm_request_latency_seconds_bucket{endpoint="/predict"}[5m])) by (le)) > 0.25
+        for: 5m
+      - alert: AlertRateSpike
+        # reference alert rate is about 4%; sustained rates far above it suggest drift (see monitor --model)
+        expr: sum(rate(pm_predictions_total{decision="alert"}[1h])) / sum(rate(pm_predictions_total[1h])) > 0.10
+        for: 30m
+      - alert: InputsOutOfTrainingRange
+        expr: sum(rate(pm_out_of_range_inputs_total[15m])) > 0.1
+        for: 15m

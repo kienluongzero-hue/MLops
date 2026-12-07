@@ -108,3 +108,43 @@ def test_health_is_liveness_and_ready_reports_missing_artifact(monkeypatch):
     assert client.get("/ready").status_code == 503
     assert client.post("/predict", json=PAYLOAD).status_code == 503
     load_model.cache_clear()
+
+
+def test_metrics_endpoint_counts_predictions_and_requests(monkeypatch):
+    card = {"model_version": "m1", "input_ranges": {"Torque [Nm]": [10.0, 60.0]}}
+    monkeypatch.setattr("predictive_maintenance.api.load_model", lambda: _bundle(card))
+    client = TestClient(app)
+    client.post("/predict", json=PAYLOAD)
+    client.post("/predict", json={**PAYLOAD, "torque": 99.0})
+    text = client.get("/metrics").text
+    assert 'pm_predictions_total{decision="alert"}' in text
+    assert 'pm_out_of_range_inputs_total{feature="Torque [Nm]"}' in text
+    assert 'pm_http_requests_total{endpoint="/predict",status="200"}' in text
+    assert 'pm_model_info{version="m1"} 1.0' in text
+    assert "pm_request_latency_seconds_bucket" in text
+
+
+def test_every_response_has_request_id_and_logs_are_json(monkeypatch, capsys):
+    import json
+    import logging
+
+    monkeypatch.setattr("predictive_maintenance.api.load_model", lambda: _bundle())
+    records = []
+
+    class Capture(logging.Handler):
+        def emit(self, record):
+            records.append(self.format(record))
+
+    from predictive_maintenance.api import JsonFormatter, log
+
+    handler = Capture()
+    handler.setFormatter(JsonFormatter())
+    log.addHandler(handler)
+    try:
+        response = TestClient(app).post("/predict", json=PAYLOAD, headers={"x-request-id": "abc123"})
+    finally:
+        log.removeHandler(handler)
+    assert response.headers["x-request-id"] == "abc123"
+    parsed = [json.loads(line) for line in records]
+    assert any(p["msg"] == "request" and p["request_id"] == "abc123" and p["status"] == 200 for p in parsed)
+    assert any(p["msg"] == "scored" and p["rows"] == 1 for p in parsed)

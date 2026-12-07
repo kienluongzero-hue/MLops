@@ -9,7 +9,7 @@ stages:
       size: 1902
     params:
       params.yaml:
-        data.sha256: 
+        data.sha256:
           dc6630cd9b1f0f853922fad78a1b6436570d3f1ec863f1dd5c4340ac56bc8a8e
     outs:
     - path: data/raw/ai4i2020.csv
@@ -25,16 +25,16 @@ stages:
       size: 522048
     - path: pyproject.toml
       hash: md5
-      md5: 2f2d7ee1a067c768e29ddd35735228ac
-      size: 919
+      md5: 8390aee58f878041889d629348d912f3
+      size: 951
     - path: reports/data_validation.json
       hash: md5
       md5: 35983413dfb6a31796274adc9a9d7bc2
       size: 425
     - path: src/predictive_maintenance
       hash: md5
-      md5: 63a90ac558fb95a254f9583e39d20966.dir
-      size: 143479
+      md5: 991ef993ce2b65a685eabeb1776ee476.dir
+      size: 173262
       nfiles: 36
     params:
       params.yaml:
@@ -73,7 +73,7 @@ stages:
               - 2
               - 4
               max_depth:
-              - 
+              -
               - 8
               - 12
             xgboost:
@@ -170,14 +170,18 @@ stages:
       size: 522048
     - path: src/predictive_maintenance/package.py
       hash: md5
-      md5: 051ca45c09ebc8937e1bbdf0705c6b82
-      size: 3256
+      md5: 50a3f28df776d67faade62f51b2cde77
+      size: 5957
     - path: src/predictive_maintenance/provenance.py
       hash: md5
       md5: 56aa214d8b85623e3be3782f19afec9e
       size: 1489
     outs:
+    - path: artifacts/MODEL_CARD.md
+      hash: md5
+      md5: 02468fb06e64dd5931afa7331997038b
+      size: 1879
     - path: artifacts/model_card.json
       hash: md5
-      md5: a3dc1c75c092fbaab0fd04899ab5673f
+      md5: e983736c3e986ffa376d8b3c61bbe298
       size: 2530

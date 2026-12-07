@@ -63,3 +63,25 @@ def test_xgboost_cpu_distribution_name_is_accepted(monkeypatch):
     monkeypatch.setattr(provenance, "version", fake_version)
     assert provenance.installed_version("xgboost") == "3.4.1"
     assert provenance.installed_version("not-a-package") is None
+
+
+def test_package_writes_card_and_markdown(trained, synthetic_frame, tmp_path):
+    from predictive_maintenance.package import package
+
+    root, _ = trained
+    data = tmp_path / "d.csv"
+    synthetic_frame.to_csv(data, index=False)
+    card = package(
+        data,
+        root / "model.joblib",
+        root / "metrics.json",
+        root / "reference.csv",
+        tmp_path / "card.json",
+        tmp_path / "CARD.md",
+    )
+    text = (tmp_path / "CARD.md").read_text()
+    assert card["model_version"] in text and "Intended use and limits" in text
+    assert (
+        "Torque [Nm]" in text
+        and json.loads((tmp_path / "card.json").read_text())["model_version"] == card["model_version"]
+    )

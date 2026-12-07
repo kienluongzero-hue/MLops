@@ -23,12 +23,15 @@ python -m predictive_maintenance.simulate \
   --output data/monitoring/normal.csv
 python -m predictive_maintenance.monitor \
   --current data/monitoring/normal.csv \
-  --output artifacts/monitoring/normal.json
+  --model artifacts/model.joblib \
+  --output artifacts/monitoring/normal.json --log-mlflow
 python -m predictive_maintenance.simulate --drift \
   --output data/monitoring/drifted.csv
 python -m predictive_maintenance.monitor \
   --current data/monitoring/drifted.csv \
-  --output artifacts/monitoring/drifted.json
+  --model artifacts/model.joblib \
+  --output artifacts/monitoring/drifted.json --log-mlflow \
+  --fail-on-alert
 python -m predictive_maintenance.report
 \end{lstlisting}
 Các dấu nối dòng trong Listing trên minh họa cách trình bày; trong PowerShell nên chạy mỗi lệnh trên một dòng hoặc dùng ký tự nối dòng PowerShell. Cần đối chiếu \src{status} trong hai tệp JSON: bình thường là \src{ok}, dịch chuyển là \src{alert}. Tệp \src{reports/evidence.md} được tạo lại sau khi đủ hai báo cáo giám sát.
@@ -38,7 +41,7 @@ Các dấu nối dòng trong Listing trên minh họa cách trình bày; trong P
 uvicorn predictive_maintenance.api:app \
   --host 127.0.0.1 --port 8000
 \end{lstlisting}
-Trong PowerShell khác, có thể gọi \src{Invoke-RestMethod} như README. \src{GET http://127.0.0.1:8000/health} trả \src{status: ok} nếu mô hình nạp được. Gửi yêu cầu thiếu \src{torque} hoặc \src{type} ngoài L/M/H sẽ bị xác thực từ chối. Điều này kiểm tra cấu trúc đầu vào, không phải bài kiểm tra độ chính xác mô hình. Tài liệu tương tác của FastAPI ở đường \src{/docs} khi server đang chạy.
+Trong PowerShell khác, có thể gọi \src{Invoke-RestMethod} như README. \src{GET http://127.0.0.1:8000/health} cho biết tiến trình còn sống, còn \src{GET /ready} trả \src{status: ok} và phiên bản mô hình nếu bundle nạp được và hợp lệ. \src{POST /predict/batch} nhận danh sách tối đa 1.000 bản ghi và \src{GET /metrics} xuất số liệu Prometheus. Gửi yêu cầu thiếu \src{torque} hoặc \src{type} ngoài L/M/H sẽ bị xác thực từ chối. Điều này kiểm tra cấu trúc đầu vào, không phải bài kiểm tra độ chính xác mô hình. Tài liệu tương tác của FastAPI ở đường \src{/docs} khi server đang chạy. Dự đoán theo lô không cần HTTP: \src{python -m predictive_maintenance.predict --input in.csv --output out.csv}.
 
 \section{Biên dịch bản báo cáo}
 \begin{lstlisting}[language={},caption={Tạo bảng, hình và biên dịch LaTeX}]
@@ -69,7 +72,7 @@ API trả một xác suất thực trong đoạn $[0,1]$, một giá trị Boole
 CSV giám sát phải có đủ sáu cột tên như Bảng~\ref{tab:features}. Monitor không cần cột nhãn. Nó chấp nhận cột bổ sung nhưng chỉ chọn sáu trường đã định. Tham chiếu đọc từ \src{artifacts/reference.csv}; dữ liệu mới đọc qua \src{--current}. Tệp tham chiếu phải có \src{Type} hợp lệ và mọi giá trị số hữu hạn. Với lô mới, giá trị không hợp lệ được đếm vào \src{quality_issues}; nếu một cột hoàn toàn không có giá trị số hợp lệ thì thống kê drift của cột đó là \src{null}. Lô dưới 100 dòng bị đánh dấu vấn đề chất lượng. Trạng thái \src{alert} cũng được bật khi có lỗi chất lượng dù không phát hiện drift.
 
 \section{Giải thích các trường trong báo cáo giám sát}
-Tệp JSON có \src{reference_rows}, \src{current_rows}, \src{drift_detected}, \src{drifted_features}, \src{data_quality_alert}, \src{quality_issues}, \src{status} và bản ghi \src{features} cho từng thuộc tính. Với Type, bản ghi chứa khoảng cách TV, ngưỡng và số hàng không hợp lệ. Với biến số, nó chứa thống kê KS, p-value, ngưỡng, trung bình tham chiếu, trung bình lô mới và số hàng không hợp lệ. Cấu trúc này cho phép phân biệt thay đổi phân phối với trục trặc trong dữ liệu nhập.
+Tệp JSON có \src{reference_rows}, \src{current_rows}, \src{drift_detected}, \src{drifted_features}, \src{data_quality_alert}, \src{quality_issues}, \src{status}, \src{model_version}, bản ghi \src{features} cho từng thuộc tính và, khi có mô hình, bản ghi \src{predictions}. Với Type, bản ghi chứa khoảng cách TV, ngưỡng và số hàng không hợp lệ. Với biến số, nó chứa thống kê KS, p-value, PSI, ngưỡng, trung bình tham chiếu, trung bình lô mới và số hàng không hợp lệ. Bản ghi \src{predictions} chứa PSI theo dải của điểm dự đoán, tỷ lệ cảnh báo tham chiếu và hiện tại cùng khoảng cho phép; khi nó báo lệch, \src{prediction_scores} xuất hiện trong \src{drifted_features}. Cấu trúc này cho phép phân biệt thay đổi phân phối với trục trặc trong dữ liệu nhập.
 
 \chapter{Đối chiếu số liệu và giới hạn diễn giải}
 \section{Các phép kiểm tra số học}
@@ -86,9 +89,9 @@ Trước khi thử trên thiết bị thật, cần xác định câu hỏi vậ
 
 \chapter{Quy trình kiểm tra một cảnh báo vận hành}
 \section{Khi API không nạp được mô hình}
-Nếu \src{/health} trả 503, trước tiên kiểm tra tệp \src{artifacts/model.joblib} có tồn tại tại đường dẫn được cấu hình bởi \src{MODEL_PATH} hay không. Trong container, kiểm tra volume \src{artifacts} đã được gắn đúng vào \src{/app/artifacts} ở chế độ đọc. Tiếp theo kiểm tra phiên bản các thư viện dùng để tạo và nạp bundle; một hiện vật joblib tạo ở môi trường khác có thể không tương thích. Chỉ khi mô hình nạp được mới thực hiện thử \src{/predict} bằng một bản ghi có giá trị hợp lệ. Không nên thay thế lỗi 503 bằng một xác suất mặc định, vì như vậy người nhận API không biết dự đoán đã không được tính.
+Nếu \src{/ready} trả 503, trước tiên kiểm tra tệp \src{artifacts/model.joblib} có tồn tại tại đường dẫn được cấu hình bởi \src{MODEL_PATH} hay không. Trong container, kiểm tra volume \src{artifacts} đã được gắn đúng vào \src{/app/artifacts} ở chế độ đọc. Tiếp theo đọc thông báo lỗi: bundle bị từ chối nếu danh sách đặc trưng không khớp hợp đồng hoặc nếu phiên bản chính của scikit-learn hay XGBoost khác với phiên bản ghi trong \src{model_card.json}. Chỉ khi mô hình nạp được mới thực hiện thử \src{/predict} bằng một bản ghi có giá trị hợp lệ. Không nên thay thế lỗi 503 bằng một xác suất mặc định, vì như vậy che giấu lỗi vận hành.
 
-Sau khi sửa vấn đề nạp mô hình, cần ghi phiên bản mã, hash hiện vật và thời điểm khởi động lại. Bản mẫu hiện chỉ thực hiện kiểm tra nạp tệp; một quy trình vận hành thật nên có bài kiểm tra dự đoán chuẩn với đầu vào và đầu ra kỳ vọng trong sai số cho phép. Kiểm tra này giúp phát hiện trường hợp mô hình nạp được nhưng schema hoặc phiên bản tiền xử lý không trùng với môi trường huấn luyện.
+Sau khi sửa vấn đề nạp mô hình, cần ghi phiên bản mô hình (\src{model_version} trong phản hồi và model card), thời điểm khởi động lại và kiểm tra \src{/metrics} có ghi nhận yêu cầu mới. Một quy trình vận hành thật nên có bài kiểm tra dự đoán chuẩn với đầu vào và đầu ra kỳ vọng trong sai số cho phép; kiểm tra này giúp phát hiện trường hợp mô hình nạp được nhưng tiền xử lý không trùng với môi trường huấn luyện.
 
 \section{Khi monitor trả trạng thái alert}
 Trước tiên đọc \src{data_quality_alert} và \src{quality_issues}. Nếu có giá trị thiếu, không hữu hạn, \src{Type} lạ hoặc lô dưới 100 dòng, cần kiểm tra nguồn dữ liệu trước khi diễn giải thống kê drift. Các thống kê được tính sau khi loại giá trị số không hợp lệ; một lô có nhiều giá trị lỗi có thể cho kết quả phân phối không đại diện. Sau đó đọc \src{drifted_features} và chi tiết từng thuộc tính để xác định thay đổi nằm ở tần suất danh mục hay phân phối biến số.

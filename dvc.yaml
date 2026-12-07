@@ -52,3 +52,4 @@ stages:
       - src/predictive_maintenance/provenance.py
     outs:
       - artifacts/model_card.json
+      - artifacts/MODEL_CARD.md

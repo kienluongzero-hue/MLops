@@ -46,7 +46,7 @@ Mốc tham chiếu gồm **8,000** bản ghi train. Mỗi lô demo có **500** b
 | Torque | 0.043 | 0.401 | 0.20 | Có |
 | Tool wear | 0.054 | 0.054 | 0.20 | Không |
 
-Lô bình thường: **ok**. Lô dịch chuyển: **alert** với các đặc trưng được đánh dấu: **Type, Air temperature [K], Torque [Nm]**. Các giá trị trong bảng là khoảng cách total variation cho `Type` và thống kê KS cho đặc trưng số; đặc trưng số còn phải có p-value < 0,01 mới phát cảnh báo.
+Lô bình thường: **ok**. Lô dịch chuyển: **alert** với các đặc trưng được đánh dấu: **Type, Air temperature [K], Torque [Nm], prediction_scores**. Các giá trị trong bảng là khoảng cách total variation cho `Type` và thống kê KS cho đặc trưng số; đặc trưng số còn phải có p-value < 0,01 mới phát cảnh báo.
 
 ![So sánh mức dịch chuyển đầu vào](figures/drift_scores.png)
 

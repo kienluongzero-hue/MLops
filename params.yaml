@@ -59,6 +59,11 @@ monitor:
   ks_threshold: 0.20
   p_value_threshold: 0.01
   tv_threshold: 0.10
+  psi_threshold: 0.20        # PSI >= 0.2 is a conventional 'significant shift'
+  psi_bins: 10
+  score_bands: [0.01, 0.05, 0.2, 0.5]   # fixed probability bands for score drift (quantile bins are too
+                                         # sensitive when calibrated scores pile up near zero)
+  alert_rate_ratio: 2.0      # alert rate more than 2x (or less than 1/2x) the reference rate
 
 validate:
   min_failure_rate: 0.01

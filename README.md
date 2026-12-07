@@ -87,9 +87,18 @@ docker run --rm -p 8000:8000 -v "${PWD}/artifacts:/app/artifacts:ro" predictive-
 - Dự đoán theo lô không cần HTTP: `python -m predictive_maintenance.predict --input in.csv --output out.csv`.
 - Xác suất sau hiệu chỉnh isotonic có thể bằng đúng 0 hoặc 1 ở hai đầu; đó là đặc tính của isotonic, không phải lỗi.
 
+## Giám sát nâng cao và vận hành
+
+- **Đặc trưng:** mỗi biến số có KS, p-value và **PSI** (dải theo phân vị tập tham chiếu, ngưỡng 0,2); `Type` dùng total variation. Cảnh báo khi KS+p-value hoặc PSI vượt ngưỡng.
+- **Điểm dự đoán:** với `--model artifacts/model.joblib`, monitor chấm điểm lô mới và so với điểm out-of-fold (`artifacts/oof_scores.csv`) bằng PSI theo dải xác suất cố định (0,01/0,05/0,2/0,5) và tỷ lệ cảnh báo (lệch quá 2 lần là cảnh báo). Dải cố định được dùng vì xác suất sau hiệu chỉnh dồn gần 0 nên phân vị/KS quá nhạy (một lô bình thường từng bị báo nhầm).
+- **Lịch sử và cảnh báo:** `--log-mlflow` ghi mỗi báo cáo vào experiment `monitoring`; `--fail-on-alert` thoát mã 2 để lịch chạy/CI nhận biết. `make monitor-demo` chạy cả hai lô demo.
+- **API:** `GET /metrics` (Prometheus: số yêu cầu, độ trễ, quyết định, đầu vào ngoài khoảng, phiên bản mô hình); mỗi yêu cầu có `x-request-id` và một dòng log JSON.
+- **docker-compose:** `make compose` chạy API + Prometheus (`:9090`, năm luật cảnh báo trong `monitoring/alerts.yml`). Dùng `docker build` trước vì `docker compose up --build` cần plugin buildx, vốn không có sẵn ở mọi máy. MLflow UI: `make mlflow-ui`.
+- Model card dạng Markdown được sinh ở `artifacts/MODEL_CARD.md` (stage `package`).
+
 ## Kiểm thử và CI
 
-- `make test` (50 test, coverage ≥ 80%), `make lint`, `pre-commit install` để chạy ruff và các kiểm tra tệp trước mỗi commit.
+- `make test` (62 test, coverage ≥ 80%), `make lint`, `pre-commit install` để chạy ruff và các kiểm tra tệp trước mỗi commit.
 - CI (`.github/workflows/ci.yml`): ma trận Ubuntu/Windows × Python 3.12/3.13 có cache pip, lint, coverage; sau đó chạy toàn bộ pipeline trên dữ liệu tổng hợp với `params.ci.yaml` (`PARAMS_FILE=params.ci.yaml`), rồi build Docker và gọi API thật.
 - `cml.yml` huấn luyện lại trên mỗi pull request và comment bảng kết quả; `docker-publish.yml` đẩy image lên GHCR (tag = commit SHA) khi push vào `main`. Kết quả trên dữ liệu tổng hợp chỉ kiểm tra pipeline, không đánh giá chất lượng mô hình.
 

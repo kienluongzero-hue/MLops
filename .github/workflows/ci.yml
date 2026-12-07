@@ -56,13 +56,15 @@ jobs:
         run: |
           python -m predictive_maintenance.simulate --output data/monitoring/normal.csv
           python -m predictive_maintenance.predict --input data/monitoring/normal.csv --output artifacts/scored.csv
-          python -m predictive_maintenance.monitor --current data/monitoring/normal.csv --output artifacts/monitoring/normal.json
+          python -m predictive_maintenance.monitor --current data/monitoring/normal.csv --model artifacts/model.joblib --output artifacts/monitoring/normal.json --log-mlflow
       - uses: actions/upload-artifact@v4
         with:
           name: smoke-artifacts
           path: |
             artifacts/model.joblib
             artifacts/model_card.json
+            artifacts/oof_scores.csv
+            artifacts/reference.csv
             artifacts/metrics.json
 
   docker:

@@ -7,6 +7,7 @@ from pathlib import Path
 import yaml
 
 DEFAULT_PARAMS = Path("params.yaml")
+REPOSITORY_PARAMS = Path(__file__).resolve().parents[2] / "params.yaml"
 
 
 @lru_cache(maxsize=4)
@@ -17,6 +18,12 @@ def _read(path: str) -> dict:
 def load_params(path: Path | None = None) -> dict:
     """Return the parsed params (cached; do not mutate the result).
 
-    The PARAMS_FILE environment variable selects an alternative file (used by CI for a fast run).
+    Resolution order: explicit path, $PARAMS_FILE (CI uses it for a fast run), ./params.yaml, then the
+    params.yaml at the repository root (so commands work from any directory of a source checkout).
     """
-    return _read(str(path or os.getenv("PARAMS_FILE") or DEFAULT_PARAMS))
+    chosen = path or os.getenv("PARAMS_FILE")
+    if chosen:
+        return _read(str(chosen))
+    if DEFAULT_PARAMS.is_file():
+        return _read(str(DEFAULT_PARAMS))
+    return _read(str(REPOSITORY_PARAMS))
