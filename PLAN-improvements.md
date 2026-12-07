@@ -2,6 +2,19 @@
 
 Dựa trên `SPEC-improvements.md`. Mỗi bước nhỏ, có file chạm tới, lệnh kiểm chứng và tiêu chí xong. Thực hiện tuần tự; mỗi pha kết thúc bằng một commit/PR chạy được.
 
+## TRẠNG THÁI THỰC HIỆN (cập nhật 2026-12-08)
+
+| Pha | Trạng thái | Ghi chú |
+|---|---|---|
+| 0 Baseline | Xong | `reports/baseline_metrics.json` |
+| 1 Nền tảng | Xong | params, validate, DVC remote cục bộ, Docker non-root, Makefile |
+| 2 Đánh giá | Xong | CV 5×3, ngưỡng OOF, tune, hiệu chỉnh, CI bootstrap; báo cáo LaTeX đã sửa |
+| 3 Truy vết | Xong | model card, MLflow tag + Registry, ModelBundle kiểm tra phiên bản |
+| 4 Vận hành | Xong phần chạy được cục bộ | PSI, drift điểm dự đoán, /metrics, log JSON, compose + Prometheus, CI/CML/publish |
+| Slide S1–S13 | Xong | S4 (branch protection) và việc chạy workflow trên GitHub cần làm trên GitHub |
+
+Chưa làm / chưa kiểm chứng: workflow chạy trên GitHub (đặc biệt ma trận Windows, quyền `packages: write`), biên dịch PDF báo cáo (máy không có LaTeX), MLflow server dùng chung, Grafana/kênh gửi cảnh báo, nested CV, remote DVC dùng chung.
+
 ## Quyết định mặc định (đổi nếu bạn muốn khác)
 
 | Câu hỏi trong spec | Mặc định đề xuất | Lý do |
