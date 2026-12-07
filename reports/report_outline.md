@@ -20,8 +20,8 @@
 
 - Nguồn: UCI AI4I 2020, DOI 10.24432/C5HS5C, CC BY 4.0. SHA-256 của tệp CSV ở `evidence.md`.
 - Sáu đặc trưng đầu vào và nhãn `Machine failure`; loại bỏ định danh và năm nhãn nguyên nhân hỏng để tránh rò rỉ.
-- Chia stratified 64% train, 16% validation, 20% test với seed 42. Nêu rõ đây không phải kiểm chứng dự báo theo chuỗi thời gian.
-- Ba mô hình: Logistic Regression, Random Forest, XGBoost. Chọn mô hình theo PR-AUC trên validation; chọn ngưỡng theo F2 trên validation vì lỗi hỏng hiếm và muốn ưu tiên recall.
+- Chia stratified 80% phát triển (cross-validation 5 fold × 3 lần) và 20% test với seed 42. Nêu rõ đây không phải kiểm chứng dự báo theo chuỗi thời gian.
+- Ba mô hình: Logistic Regression, Random Forest, XGBoost. Chọn mô hình theo PR-AUC cross-validation; chọn ngưỡng theo F2 trên dự đoán out-of-fold vì lỗi hỏng hiếm và muốn ưu tiên recall.
 - Bảng kết quả và hình PR curve, ma trận nhầm lẫn lấy từ `evidence.md`.
 
 ## 3. Kiến trúc và quy trình vận hành

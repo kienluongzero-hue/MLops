@@ -10,14 +10,14 @@ Dự đoán khả năng máy công nghiệp bị hỏng từ thông số vận h
 
 **C. Dữ liệu ban đầu.** [AI4I 2020 Predictive Maintenance Dataset](https://archive.ics.uci.edu/dataset/601/ai4i) của UCI, gồm 10.000 bản ghi mô phỏng. Mỗi bản ghi có loại sản phẩm, nhiệt độ không khí và quy trình, tốc độ quay, mô-men xoắn, độ mòn dụng cụ. Nhãn là `Machine failure`. Dữ liệu được tải từ UCI bằng script, không lưu bản sao trực tiếp trong Git. Nguồn: AI4I 2020 Predictive Maintenance Dataset, UCI Machine Learning Repository, DOI [10.24432/C5HS5C](https://doi.org/10.24432/C5HS5C), giấy phép CC BY 4.0.
 
-**D. Mô hình dự kiến.** Logistic Regression (mốc so sánh), Random Forest và XGBoost. Mô hình được chọn bằng average precision trên tập validation. Tập test chỉ dùng một lần để báo cáo cuối cùng.
+**D. Mô hình dự kiến.** Logistic Regression (mốc so sánh), Random Forest và XGBoost. Mô hình được chọn bằng PR-AUC trung bình của cross-validation 5 fold lặp 3 lần trên 80% dữ liệu (Random Forest và XGBoost được tune nhẹ bằng `RandomizedSearchCV`); xác suất của mô hình thắng được hiệu chỉnh nếu điều đó giảm Brier score. Tập test 20% chỉ dùng một lần để báo cáo cuối cùng.
 
 **Môi trường:** Python 3.12–3.13, Docker, chạy trên máy cá nhân; không cần GPU hay dịch vụ đám mây.
 
 ## Thiết kế
 
 ```text
-UCI CSV → kiểm tra dữ liệu → chia train/validation/test → tiền xử lý + huấn luyện
+UCI CSV → kiểm tra dữ liệu → tách test 20% → CV + tune + hiệu chỉnh + chọn ngưỡng
                                                ↓
                               MLflow: tham số, chỉ số, mô hình
                                                ↓
@@ -29,7 +29,7 @@ Chỉ sáu đặc trưng cảm biến và loại sản phẩm được dùng đ�
 
 ## Kết quả chạy thử
 
-Với seed 42, tỷ lệ hỏng là 3,39%. Chia dữ liệu thành 6.400 bản ghi train, 1.600 validation và 2.000 test. Kết quả PR-AUC trên validation: Logistic Regression **0,420**, Random Forest **0,712**, XGBoost **0,780**. XGBoost được chọn với ngưỡng cảnh báo 0,15; trên test đạt PR-AUC **0,825**, precision **0,614**, recall **0,794** (54 lỗi phát hiện, 14 lỗi bỏ sót, 34 cảnh báo nhầm). Số liệu đầy đủ được tạo lại ở `artifacts/metrics.json`.
+Với seed 42, tỷ lệ hỏng là 3,39%. Dữ liệu chia thành 8.000 bản ghi phát triển (cross-validation, tune, hiệu chỉnh, chọn ngưỡng) và 2.000 test. PR-AUC cross-validation (trung bình ± độ lệch chuẩn): Logistic Regression **0,441 ± 0,043**, Random Forest **0,759 ± 0,036**, XGBoost **0,787 ± 0,039**. XGBoost được chọn, hiệu chỉnh isotonic (Brier out-of-fold 0,0151 → 0,0130) với ngưỡng cảnh báo 0,20 chọn trên dự đoán out-of-fold; trên test đạt PR-AUC **0,841** (khoảng tin cậy bootstrap 95%: 0,759–0,909), precision **0,688** (0,581–0,788), recall **0,809** (0,700–0,898): 55 lỗi phát hiện, 13 lỗi bỏ sót, 25 cảnh báo nhầm. Số liệu đầy đủ được tạo lại ở `artifacts/metrics.json`; số liệu trước cải tiến lưu ở `reports/baseline_metrics.json`.
 
 ## Chạy nhanh (Linux / macOS / WSL)
 
@@ -110,4 +110,4 @@ Lệnh này đối chiếu mô hình đã lưu với PR-AUC và ma trận nhầm
 
 ## Đánh giá và giới hạn
 
-Nhóm báo cáo prevalence của lỗi, precision, recall, F1, average precision (PR-AUC) và ROC-AUC trên tập test. Ngưỡng cảnh báo được chọn trên tập validation để tối đa F2, ưu tiên phát hiện lỗi. Kết quả trên dữ liệu mô phỏng có thể cao hơn nhiều so với dữ liệu vận hành thật. API trả xác suất cho trạng thái tại bản ghi đầu vào, không dự báo thời gian còn lại trước khi máy hỏng.
+Nhóm báo cáo prevalence của lỗi, precision, recall, F1, average precision (PR-AUC) và ROC-AUC trên tập test, kèm khoảng tin cậy bootstrap 95% (test chỉ có 68 ca hỏng nên khoảng này khá rộng). Ngưỡng cảnh báo được chọn trên dự đoán out-of-fold để tối đa F2 với ràng buộc precision ≥ 0,5, ưu tiên phát hiện lỗi. Kết quả trên dữ liệu mô phỏng có thể cao hơn nhiều so với dữ liệu vận hành thật. API trả xác suất cho trạng thái tại bản ghi đầu vào, không dự báo thời gian còn lại trước khi máy hỏng.

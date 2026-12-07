@@ -3,7 +3,7 @@
   "dataset_source": "https://archive.ics.uci.edu/dataset/601/ai4i",
   "dataset_doi": "10.24432/C5HS5C",
   "environment": {
-    "python": "3.13.12",
+    "python": "3.12.3",
     "scikit-learn": "1.9.1",
     "xgboost": "3.4.1",
     "mlflow": "3.18.0"
@@ -12,69 +12,114 @@
     "dataset_rows": 10000,
     "failure_rate": 0.0339,
     "split_rows": {
-      "train": 6400,
-      "validation": 1600,
+      "train": 8000,
       "test": 2000
     },
+    "cv": {
+      "folds": 5,
+      "repeats": 3,
+      "selection_rule": "one_se"
+    },
     "selected_model": "xgboost",
-    "threshold": 0.14999999999999997,
+    "threshold": 0.19999999999999996,
+    "threshold_source": "out_of_fold",
+    "calibration": {
+      "method": "isotonic",
+      "applied": true,
+      "brier_uncalibrated": 0.015091038309037685,
+      "brier_calibrated": 0.013013805668288426
+    },
     "validation": {
       "logistic_regression": {
-        "threshold": 0.74,
-        "average_precision": 0.4197055135043559,
-        "roc_auc": 0.8927339370418285,
-        "precision": 0.2846153846153846,
-        "recall": 0.6851851851851852,
-        "f1": 0.40217391304347827,
-        "f2": 0.5346820809248555,
-        "true_negative": 1453,
-        "false_positive": 93,
-        "false_negative": 17,
-        "true_positive": 37
+        "threshold": 0.8999999999999999,
+        "best_params": {},
+        "average_precision": 0.4409441568914359,
+        "roc_auc": 0.8961256283542265,
+        "precision": 0.5114155251141552,
+        "recall": 0.4132841328413284,
+        "f1": 0.45714285714285713,
+        "f2": 0.4297774366845741,
+        "true_negative": 7622,
+        "false_positive": 107,
+        "false_negative": 159,
+        "true_positive": 112,
+        "average_precision_std": 0.04332243563797386
       },
       "random_forest": {
-        "threshold": 0.20999999999999996,
-        "average_precision": 0.7117706506833827,
-        "roc_auc": 0.9651130755593887,
-        "precision": 0.44,
-        "recall": 0.8148148148148148,
-        "f1": 0.5714285714285714,
-        "f2": 0.6962025316455697,
-        "true_negative": 1490,
-        "false_positive": 56,
-        "false_negative": 10,
-        "true_positive": 44
+        "threshold": 0.19,
+        "best_params": {
+          "n_estimators": 300,
+          "min_samples_leaf": 1,
+          "max_depth": null
+        },
+        "average_precision": 0.7591681820923898,
+        "roc_auc": 0.9706246040335937,
+        "precision": 0.5934959349593496,
+        "recall": 0.8081180811808119,
+        "f1": 0.684375,
+        "f2": 0.7536132140399174,
+        "true_negative": 7579,
+        "false_positive": 150,
+        "false_negative": 52,
+        "true_positive": 219,
+        "average_precision_std": 0.036228311178521
       },
       "xgboost": {
-        "threshold": 0.14999999999999997,
-        "average_precision": 0.78048242593883,
-        "roc_auc": 0.9751928513248048,
-        "precision": 0.581081081081081,
-        "recall": 0.7962962962962963,
-        "f1": 0.671875,
-        "f2": 0.7413793103448276,
-        "true_negative": 1515,
-        "false_positive": 31,
-        "false_negative": 11,
-        "true_positive": 43
+        "threshold": 0.36999999999999994,
+        "best_params": {
+          "subsample": 1.0,
+          "n_estimators": 400,
+          "max_depth": 6,
+          "learning_rate": 0.05,
+          "colsample_bytree": 0.9
+        },
+        "average_precision": 0.7873240544958634,
+        "roc_auc": 0.9762231572373945,
+        "precision": 0.6606060606060606,
+        "recall": 0.8044280442804428,
+        "f1": 0.7254575707154742,
+        "f2": 0.7708628005657708,
+        "true_negative": 7617,
+        "false_positive": 112,
+        "false_negative": 53,
+        "true_positive": 218,
+        "average_precision_std": 0.03867282013683487
       }
     },
     "test": {
-      "average_precision": 0.8252221271927636,
-      "roc_auc": 0.9737699427597126,
-      "precision": 0.6136363636363636,
-      "recall": 0.7941176470588235,
-      "f1": 0.6923076923076923,
-      "f2": 0.75,
-      "true_negative": 1898,
-      "false_positive": 34,
-      "false_negative": 14,
-      "true_positive": 54
+      "average_precision": 0.8411806259334864,
+      "roc_auc": 0.9690734989648033,
+      "precision": 0.6875,
+      "recall": 0.8088235294117647,
+      "f1": 0.7432432432432432,
+      "f2": 0.78125,
+      "true_negative": 1907,
+      "false_positive": 25,
+      "false_negative": 13,
+      "true_positive": 55,
+      "confidence_interval_95": {
+        "average_precision": [
+          0.7587479967906914,
+          0.9087263263701926
+        ],
+        "precision": [
+          0.5813491014799155,
+          0.7879492600422832
+        ],
+        "recall": [
+          0.7,
+          0.8983112257430607
+        ],
+        "f2": [
+          0.6914693949268418,
+          0.8588957055214724
+        ]
+      }
     }
   },
   "monitoring": {
     "normal": {
-      "reference_rows": 6400,
+      "reference_rows": 8000,
       "current_rows": 500,
       "drift_detected": false,
       "drifted_features": [],
@@ -84,62 +129,62 @@
       "features": {
         "Type": {
           "method": "total_variation_distance",
-          "statistic": 0.009281250000000033,
+          "statistic": 0.007750000000000021,
           "threshold": 0.1,
           "invalid_rows": 0,
           "drift_detected": false
         },
         "Air temperature [K]": {
           "method": "kolmogorov_smirnov",
-          "statistic": 0.03265625,
-          "p_value": 0.6928039906731607,
+          "statistic": 0.031124999999999958,
+          "p_value": 0.741292447757983,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
-          "reference_mean": 300.00665625,
+          "reference_mean": 300.00545,
           "current_mean": 299.907,
           "invalid_rows": 0,
           "drift_detected": false
         },
         "Process temperature [K]": {
           "method": "kolmogorov_smirnov",
-          "statistic": 0.038250000000000006,
-          "p_value": 0.49378077849871427,
+          "statistic": 0.03937500000000001,
+          "p_value": 0.44901489557205915,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
-          "reference_mean": 310.00484375,
+          "reference_mean": 310.0060625,
           "current_mean": 309.915,
           "invalid_rows": 0,
           "drift_detected": false
         },
         "Rotational speed [rpm]": {
           "method": "kolmogorov_smirnov",
-          "statistic": 0.040312500000000084,
-          "p_value": 0.42674356047936707,
+          "statistic": 0.039000000000000035,
+          "p_value": 0.46123707542914644,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
-          "reference_mean": 1539.08109375,
+          "reference_mean": 1539.356875,
           "current_mean": 1533.942,
           "invalid_rows": 0,
           "drift_detected": false
         },
         "Torque [Nm]": {
           "method": "kolmogorov_smirnov",
-          "statistic": 0.042312499999999975,
-          "p_value": 0.36695376596626217,
+          "statistic": 0.042749999999999955,
+          "p_value": 0.347430223959575,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
-          "reference_mean": 39.993671875,
+          "reference_mean": 40.0033625,
           "current_mean": 40.285,
           "invalid_rows": 0,
           "drift_detected": false
         },
         "Tool wear [min]": {
           "method": "kolmogorov_smirnov",
-          "statistic": 0.05746875000000001,
-          "p_value": 0.08979407534814274,
+          "statistic": 0.05399999999999999,
+          "p_value": 0.12446985569212944,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
-          "reference_mean": 107.2321875,
+          "reference_mean": 107.685,
           "current_mean": 112.316,
           "invalid_rows": 0,
           "drift_detected": false
@@ -147,7 +192,7 @@
       }
     },
     "shifted": {
-      "reference_rows": 6400,
+      "reference_rows": 8000,
       "current_rows": 500,
       "drift_detected": true,
       "drifted_features": [
@@ -161,62 +206,62 @@
       "features": {
         "Type": {
           "method": "total_variation_distance",
-          "statistic": 0.54128125,
+          "statistic": 0.5393749999999999,
           "threshold": 0.1,
           "invalid_rows": 0,
           "drift_detected": true
         },
         "Air temperature [K]": {
           "method": "kolmogorov_smirnov",
-          "statistic": 0.75603125,
-          "p_value": 4.2116577519147387e-271,
+          "statistic": 0.754,
+          "p_value": 5.012418039412441e-274,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
-          "reference_mean": 300.00665625,
+          "reference_mean": 300.00545,
           "current_mean": 304.907,
           "invalid_rows": 0,
           "drift_detected": true
         },
         "Process temperature [K]": {
           "method": "kolmogorov_smirnov",
-          "statistic": 0.038250000000000006,
-          "p_value": 0.49378077849871427,
+          "statistic": 0.03937500000000001,
+          "p_value": 0.44901489557205915,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
-          "reference_mean": 310.00484375,
+          "reference_mean": 310.0060625,
           "current_mean": 309.915,
           "invalid_rows": 0,
           "drift_detected": false
         },
         "Rotational speed [rpm]": {
           "method": "kolmogorov_smirnov",
-          "statistic": 0.040312500000000084,
-          "p_value": 0.42674356047936707,
+          "statistic": 0.039000000000000035,
+          "p_value": 0.46123707542914644,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
-          "reference_mean": 1539.08109375,
+          "reference_mean": 1539.356875,
           "current_mean": 1533.942,
           "invalid_rows": 0,
           "drift_detected": false
         },
         "Torque [Nm]": {
           "method": "kolmogorov_smirnov",
-          "statistic": 0.3986875000000001,
-          "p_value": 7.68758447092213e-67,
+          "statistic": 0.400625,
+          "p_value": 1.6370472389867366e-68,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
-          "reference_mean": 39.993671875,
+          "reference_mean": 40.0033625,
           "current_mean": 50.285,
           "invalid_rows": 0,
           "drift_detected": true
         },
         "Tool wear [min]": {
           "method": "kolmogorov_smirnov",
-          "statistic": 0.05746875000000001,
-          "p_value": 0.08979407534814274,
+          "statistic": 0.05399999999999999,
+          "p_value": 0.12446985569212944,
           "threshold": 0.2,
           "p_value_threshold": 0.01,
-          "reference_mean": 107.2321875,
+          "reference_mean": 107.685,
           "current_mean": 112.316,
           "invalid_rows": 0,
           "drift_detected": false

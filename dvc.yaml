@@ -29,8 +29,15 @@ stages:
       - seed
       - split
       - models
+      - cv
+      - selection
+      - threshold
+      - calibration
+      - bootstrap
+      - search
     outs:
       - artifacts/model.joblib
       - artifacts/reference.csv
+      - artifacts/oof_scores.csv
     metrics:
       - artifacts/metrics.json

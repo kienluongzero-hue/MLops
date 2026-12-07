@@ -14,11 +14,45 @@ models:
     n_estimators: 200
     min_samples_leaf: 2
   xgboost:
+    scale_pos_weight: auto   # n_negative / n_positive of the development data
     n_estimators: 250
     max_depth: 4
     learning_rate: 0.05
     subsample: 0.9
     colsample_bytree: 0.9
+
+cv:
+  folds: 5
+  repeats: 3
+
+selection:
+  rule: one_se   # simplest model within one standard error of the best; or "best"
+
+threshold:
+  beta: 2
+  min_precision: 0.5
+
+calibration:
+  method: isotonic   # or sigmoid; applied only if it lowers the out-of-fold Brier score
+  folds: 5
+
+bootstrap:
+  n: 1000
+
+search:
+  n_iter: 15
+  cv_folds: 3
+  space:
+    random_forest:
+      n_estimators: [200, 300, 500]
+      min_samples_leaf: [1, 2, 4]
+      max_depth: [null, 8, 12]
+    xgboost:
+      n_estimators: [200, 300, 400]
+      max_depth: [3, 4, 5, 6]
+      learning_rate: [0.03, 0.05, 0.1]
+      subsample: [0.8, 0.9, 1.0]
+      colsample_bytree: [0.8, 0.9, 1.0]
 
 monitor:
   min_rows: 100

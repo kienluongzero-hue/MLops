@@ -14,14 +14,17 @@ import pandas as pd
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 from sklearn.metrics import confusion_matrix, fbeta_score
 
+from predictive_maintenance.config import load_params
+from predictive_maintenance.evaluate import choose_threshold
 from predictive_maintenance.features import FEATURES, NUMERIC_FEATURES, select_features
-from predictive_maintenance.splits import SEED, split_dataset
+from predictive_maintenance.splits import SEED, develop_split
 
 ROOT = Path(__file__).resolve().parents[1]
 HERE = Path(__file__).resolve().parent
 FIGURES = HERE / "figures"
 GENERATED = HERE / "generated"
 DATA = ROOT / "data/raw/ai4i2020.csv"
+PARAMS = load_params()
 METRICS = ROOT / "artifacts/metrics.json"
 MODEL = ROOT / "artifacts/model.joblib"
 EVIDENCE = ROOT / "reports/evidence.json"
@@ -105,13 +108,13 @@ def generate():
     if metrics != evidence["metrics"]:
         raise ValueError("Metrics differ from report evidence")
     features, target = select_features(frame)
-    train_x, validation_x, test_x, train_y, validation_y, test_y = split_dataset(features, target)
+    develop_x, test_x, develop_y, test_y = develop_split(features, target)
     bundle = joblib.load(MODEL)
-    if len(train_x) != metrics["split_rows"]["train"]:
+    if len(develop_x) != metrics["split_rows"]["train"]:
         raise ValueError("Split size differs from metrics")
 
     split_rows = []
-    for label, values in (("Train", train_y), ("Validation", validation_y), ("Test", test_y)):
+    for label, values in (("Development (CV)", develop_y), ("Test", test_y)):
         split_rows.append(f"{label} & {integer(len(values))} & {integer(values.sum())} & {dec(values.mean()*100)}\\%")
     write_rows("split_rows.tex", split_rows)
 
@@ -225,24 +228,27 @@ def generate():
     bars = ax.bar(names, aps, color=["#a6a8ad", "#78a8b6", "#277d8d"])
     for bar, value in zip(bars, aps):
         ax.text(bar.get_x()+bar.get_width()/2, bar.get_height()+0.012, f"{value:.3f}", ha="center")
-    ax.set(ylabel="Validation average precision", title="Model selection on validation set", ylim=(0, 0.9))
+    ax.errorbar(names, aps, yerr=[v["average_precision_std"] for v in metrics["validation"].values()],
+                fmt="none", ecolor="#374151", capsize=4)
+    ax.set(ylabel="Cross-validated average precision", title="Model selection by repeated CV (mean ± std)", ylim=(0, 0.95))
     save("validation_comparison.png")
 
-    probabilities = bundle["model"].predict_proba(validation_x)[:, 1]
+    oof = pd.read_csv(MODEL.parent / "oof_scores.csv")
     thresholds = np.linspace(0.05, 0.95, 91)
-    f2 = [fbeta_score(validation_y, probabilities >= value, beta=2, zero_division=0) for value in thresholds]
-    if abs(thresholds[int(np.argmax(f2))] - bundle["threshold"]) > 1e-10:
-        raise ValueError("Saved alert threshold differs from validation optimum")
+    f2 = [fbeta_score(oof["label"], oof["probability"] >= value, beta=2, zero_division=0) for value in thresholds]
+    if abs(choose_threshold(oof["label"], oof["probability"].to_numpy(), 2, PARAMS["threshold"]["min_precision"])
+           - bundle["threshold"]) > 1e-10:
+        raise ValueError("Saved alert threshold differs from out-of-fold optimum")
     fig, ax = plt.subplots(figsize=(7, 4))
     ax.plot(thresholds, f2, color="#277d8d", linewidth=2)
     ax.axvline(bundle["threshold"], color="#d97c61", linestyle="--", label=f"Chosen threshold = {bundle['threshold']:.2f}")
-    ax.set(xlabel="Probability threshold", ylabel="Validation F2", title="Threshold selection on validation set")
+    ax.set(xlabel="Probability threshold", ylabel="Out-of-fold F2", title="Threshold selection on out-of-fold predictions")
     ax.legend()
     save("threshold_f2.png")
 
-    preprocess = bundle["model"].named_steps["preprocess"]
-    estimator = bundle["model"].named_steps["model"]
-    importances = np.asarray(estimator.feature_importances_)
+    fitted = [c.estimator for c in getattr(bundle["model"], "calibrated_classifiers_", [])] or [bundle["model"]]
+    preprocess = fitted[0].named_steps["preprocess"]
+    importances = np.mean([np.asarray(f.named_steps["model"].feature_importances_) for f in fitted], axis=0)
     feature_names = preprocess.get_feature_names_out()
     order = np.argsort(importances)
     fig, ax = plt.subplots(figsize=(7.5, 4.4))

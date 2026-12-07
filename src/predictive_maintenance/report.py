@@ -98,7 +98,7 @@ def _markdown(evidence):
     shifted = evidence["monitoring"]["shifted"]
     test = metrics["test"]
     validation_rows = "\n".join(
-        f"| {name} | {values['average_precision']:.3f} | {values['precision']:.3f} | "
+        f"| {name} | {values['average_precision']:.3f} ± {values['average_precision_std']:.3f} | {values['precision']:.3f} | "
         f"{values['recall']:.3f} | {values['f2']:.3f} |"
         for name, values in metrics["validation"].items()
     )
@@ -118,19 +118,22 @@ Tệp này được tạo bằng `python -m predictive_maintenance.report` từ 
 - Dataset: [AI4I 2020 Predictive Maintenance]({DATASET_URL}), DOI [{DATASET_DOI}](https://doi.org/{DATASET_DOI}), dữ liệu mô phỏng, giấy phép CC BY 4.0.
 - SHA-256 của CSV gốc: `{evidence["dataset_sha256"]}`.
 - Tổng số bản ghi: **{metrics["dataset_rows"]:,}**; tỷ lệ hỏng: **{metrics["failure_rate"]:.2%}**.
-- Chia stratified với seed **{SEED}**: train **{metrics["split_rows"]["train"]:,}**, validation **{metrics["split_rows"]["validation"]:,}**, test **{metrics["split_rows"]["test"]:,}**.
+- Chia stratified với seed **{SEED}**: phát triển **{metrics["split_rows"]["train"]:,}** (dùng cho cross-validation, tune, hiệu chỉnh và chọn ngưỡng), test giữ lại **{metrics["split_rows"]["test"]:,}**.
 - Chỉ dùng sáu đặc trưng đầu vào; bỏ `UDI`, `Product ID` và các nhãn nguyên nhân hỏng (`TWF`, `HDF`, `PWF`, `OSF`, `RNF`) để tránh rò rỉ nhãn.
-- Chọn mô hình bằng average precision trên validation; chọn ngưỡng cảnh báo bằng F2 trên validation; test chỉ dùng để báo cáo mô hình đã chọn.
+- Chọn mô hình bằng PR-AUC trung bình của cross-validation {metrics["cv"]["folds"]} fold lặp {metrics["cv"]["repeats"]} lần (quy tắc `{metrics["cv"]["selection_rule"]}`); chọn ngưỡng cảnh báo bằng F2 trên dự đoán out-of-fold; test chỉ dùng để báo cáo mô hình đã chọn.
+- Hiệu chỉnh xác suất (`{metrics["calibration"]["method"]}`): **{"đã áp dụng" if metrics["calibration"]["applied"] else "không áp dụng"}**; Brier out-of-fold {metrics["calibration"]["brier_uncalibrated"]:.4f} → {metrics["calibration"]["brier_calibrated"]:.4f}.
 
-## So sánh mô hình trên validation
+## So sánh mô hình bằng cross-validation (dự đoán out-of-fold)
 
-| Mô hình | PR-AUC | Precision | Recall | F2 |
+| Mô hình | PR-AUC (trung bình ± độ lệch chuẩn) | Precision | Recall | F2 |
 | --- | ---: | ---: | ---: | ---: |
 {validation_rows}
 
 ## Kết quả mô hình được chọn trên test
 
 Mô hình: **{metrics["selected_model"]}**, ngưỡng: **{metrics["threshold"]:.2f}**. PR-AUC **{test["average_precision"]:.3f}**, ROC-AUC **{test["roc_auc"]:.3f}**, precision **{test["precision"]:.3f}**, recall **{test["recall"]:.3f}**, F1 **{test["f1"]:.3f}**, F2 **{test["f2"]:.3f}**.
+
+Khoảng tin cậy bootstrap 95%: PR-AUC {test["confidence_interval_95"]["average_precision"][0]:.3f}–{test["confidence_interval_95"]["average_precision"][1]:.3f}, precision {test["confidence_interval_95"]["precision"][0]:.3f}–{test["confidence_interval_95"]["precision"][1]:.3f}, recall {test["confidence_interval_95"]["recall"][0]:.3f}–{test["confidence_interval_95"]["recall"][1]:.3f}.
 
 | Thực tế / dự đoán | Không hỏng | Hỏng |
 | --- | ---: | ---: |

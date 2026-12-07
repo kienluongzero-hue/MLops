@@ -33,11 +33,19 @@ stages:
       size: 425
     - path: src/predictive_maintenance
       hash: md5
-      md5: 4dd275bd3e4a3fc2cb63ccd5ce83073e.dir
-      size: 62627
-      nfiles: 20
+      md5: b5185dd769d94a3f2941b21df15a0b18.dir
+      size: 104891
+      nfiles: 26
     params:
       params.yaml:
+        bootstrap:
+          n: 1000
+        calibration:
+          method: isotonic
+          folds: 5
+        cv:
+          folds: 5
+          repeats: 3
         models:
           logistic_regression:
             max_iter: 1000
@@ -45,28 +53,77 @@ stages:
             n_estimators: 200
             min_samples_leaf: 2
           xgboost:
+            scale_pos_weight: auto
             n_estimators: 250
             max_depth: 4
             learning_rate: 0.05
             subsample: 0.9
             colsample_bytree: 0.9
+        search:
+          n_iter: 15
+          cv_folds: 3
+          space:
+            random_forest:
+              n_estimators:
+              - 200
+              - 300
+              - 500
+              min_samples_leaf:
+              - 1
+              - 2
+              - 4
+              max_depth:
+              - 
+              - 8
+              - 12
+            xgboost:
+              n_estimators:
+              - 200
+              - 300
+              - 400
+              max_depth:
+              - 3
+              - 4
+              - 5
+              - 6
+              learning_rate:
+              - 0.03
+              - 0.05
+              - 0.1
+              subsample:
+              - 0.8
+              - 0.9
+              - 1.0
+              colsample_bytree:
+              - 0.8
+              - 0.9
+              - 1.0
         seed: 42
+        selection:
+          rule: one_se
         split:
           test_size: 0.2
           validation_size: 0.2
+        threshold:
+          beta: 2
+          min_precision: 0.5
     outs:
     - path: artifacts/metrics.json
       hash: md5
-      md5: 7cf01377f90a6a5cdf7d065bbb7673fb
-      size: 1727
+      md5: 7701c3acab4fd60af38d611c12302fee
+      size: 2816
     - path: artifacts/model.joblib
       hash: md5
-      md5: 67d62c7a5b442c2ec7d3ed0beeb15ae5
-      size: 383556
+      md5: 458494c3a87dbb2b6edd4b79f4d84cae
+      size: 5031576
+    - path: artifacts/oof_scores.csv
+      hash: md5
+      md5: 0c5e60624267390efbe7b3ddcdcb1168
+      size: 170292
     - path: artifacts/reference.csv
       hash: md5
-      md5: 350d797913ad61777342858d00817458
-      size: 175976
+      md5: aeb9bddb759cce17331ecbcec49e0704
+      size: 219972
   validate:
     cmd: python -m predictive_maintenance.validate
     deps:
