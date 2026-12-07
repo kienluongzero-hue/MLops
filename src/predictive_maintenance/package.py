@@ -46,7 +46,7 @@ def build_card(data_path, model_path, metrics_path, reference_path, params=None)
         "environment": environment(),
         "metrics": {
             "cv": {name: values["average_precision"] for name, values in metrics["validation"].items()},
-            "test": {k: v for k, v in metrics["test"].items() if isinstance(v, (int, float))},
+            "test": {k: v for k, v in metrics["test"].items() if isinstance(v, int | float)},
             "test_confidence_interval_95": metrics["test"].get("confidence_interval_95"),
         },
         "params": {key: params[key] for key in ("seed", "split", "cv", "threshold", "calibration")},

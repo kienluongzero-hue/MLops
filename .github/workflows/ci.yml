@@ -2,15 +2,88 @@ name: CI
 on:
   push:
   pull_request:
+
 jobs:
   test:
+    name: test (${{ matrix.os }}, py${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -e '.[dev,train,report]'
+      - name: Lint
+        run: |
+          ruff check src tests
+          ruff format --check src tests
+      - name: Test with coverage
+        run: python -m pytest --cov=predictive_maintenance --cov-report=xml --cov-report=term --cov-fail-under=80
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        with:
+          name: coverage-xml
+          path: coverage.xml
+
+  pipeline-smoke:
+    name: pipeline smoke (synthetic data)
+    needs: test
     runs-on: ubuntu-latest
+    env:
+      PARAMS_FILE: params.ci.yaml
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: pip
-      - run: python -m pip install -e '.[dev,train]'
-      - run: ruff check src tests && ruff format --check src tests
-      - run: python -m pytest --cov=predictive_maintenance
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -e '.[train,report]'
+      - name: Synthetic data -> validate -> train -> package
+        run: |
+          python -m predictive_maintenance.synthetic --rows 3000 --output data/raw/ai4i2020.csv
+          python -m predictive_maintenance.validate
+          python -m predictive_maintenance.train
+          python -m predictive_maintenance.package
+      - name: Batch prediction and monitoring
+        run: |
+          python -m predictive_maintenance.simulate --output data/monitoring/normal.csv
+          python -m predictive_maintenance.predict --input data/monitoring/normal.csv --output artifacts/scored.csv
+          python -m predictive_maintenance.monitor --current data/monitoring/normal.csv --output artifacts/monitoring/normal.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-artifacts
+          path: |
+            artifacts/model.joblib
+            artifacts/model_card.json
+            artifacts/metrics.json
+
+  docker:
+    name: docker build + smoke test
+    needs: pipeline-smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: smoke-artifacts
+          path: artifacts
+      - name: Build image
+        run: docker build -t pm-api:${{ github.sha }} .
+      - name: Run container and call the API
+        run: |
+          docker run -d --name api -p 8000:8000 -v "$PWD/artifacts:/app/artifacts:ro" pm-api:${{ github.sha }}
+          for i in $(seq 1 20); do curl -fsS localhost:8000/ready && break; sleep 2; done
+          curl -fsS localhost:8000/ready
+          curl -fsS -X POST localhost:8000/predict -H 'content-type: application/json' \
+            -d '{"type":"L","air_temperature":298.1,"process_temperature":308.6,"rotational_speed":1551,"torque":42.8,"tool_wear":0}'
+          test "$(docker inspect -f '{{.Config.User}}' api)" = "app"
+      - if: failure()
+        run: docker logs api

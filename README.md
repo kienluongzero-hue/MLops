@@ -79,6 +79,20 @@ docker build -t predictive-maintenance-api .
 docker run --rm -p 8000:8000 -v "${PWD}/artifacts:/app/artifacts:ro" predictive-maintenance-api
 ```
 
+## Truy vết, API và dự đoán theo lô
+
+- `dvc repro` chạy `download → validate → train → package`. Stage `package` ghi `artifacts/model_card.json`: `model_version` (= 8 ký tự đầu của git SHA + 8 ký tự đầu của MD5 dữ liệu), môi trường (Python, thư viện, CPU), khoảng giá trị đầu vào đã thấy khi huấn luyện và các chỉ số.
+- Mỗi run MLflow gắn tag `git_sha`, `git_dirty`, `data_md5`; mô hình được chọn được đăng ký trong Model Registry (`predictive-maintenance`, alias `champion`). Nạp lại bằng `mlflow.pyfunc.load_model("models:/predictive-maintenance@champion")` (lưu ý: `predict` của pyfunc dùng ngưỡng 0,5, còn API dùng ngưỡng đã chọn).
+- API (`make api`): `GET /health` (còn sống), `GET /ready` (mô hình nạp được và khớp hợp đồng đặc trưng, thư viện cùng phiên bản chính), `POST /predict`, `POST /predict/batch` (tối đa 1.000 dòng). Phản hồi có `model_version` và `out_of_range` (đặc trưng ngoài khoảng đã thấy khi huấn luyện; chỉ là cờ, không từ chối).
+- Dự đoán theo lô không cần HTTP: `python -m predictive_maintenance.predict --input in.csv --output out.csv`.
+- Xác suất sau hiệu chỉnh isotonic có thể bằng đúng 0 hoặc 1 ở hai đầu; đó là đặc tính của isotonic, không phải lỗi.
+
+## Kiểm thử và CI
+
+- `make test` (50 test, coverage ≥ 80%), `make lint`, `pre-commit install` để chạy ruff và các kiểm tra tệp trước mỗi commit.
+- CI (`.github/workflows/ci.yml`): ma trận Ubuntu/Windows × Python 3.12/3.13 có cache pip, lint, coverage; sau đó chạy toàn bộ pipeline trên dữ liệu tổng hợp với `params.ci.yaml` (`PARAMS_FILE=params.ci.yaml`), rồi build Docker và gọi API thật.
+- `cml.yml` huấn luyện lại trên mỗi pull request và comment bảng kết quả; `docker-publish.yml` đẩy image lên GHCR (tag = commit SHA) khi push vào `main`. Kết quả trên dữ liệu tổng hợp chỉ kiểm tra pipeline, không đánh giá chất lượng mô hình.
+
 ## Giám sát dữ liệu đầu vào
 
 Bước huấn luyện lưu đúng sáu đặc trưng của **tập train** vào `artifacts/reference.csv`. Công cụ giám sát nhận một CSV dữ liệu mới có cùng sáu cột, so sánh từng đặc trưng với tập tham chiếu rồi xuất báo cáo JSON. Với đặc trưng số, cảnh báo khi thống kê Kolmogorov–Smirnov ≥ 0,20 và p-value < 0,01; với `Type`, cảnh báo khi khoảng cách total variation ≥ 0,10. Báo cáo cũng ghi số giá trị thiếu hoặc không hợp lệ. Đây là các ngưỡng demo, cần hiệu chỉnh nếu có dữ liệu vận hành thật.

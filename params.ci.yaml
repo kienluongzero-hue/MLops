@@ -1,0 +1,78 @@
+# Fast settings for CI smoke runs on synthetic data (select with PARAMS_FILE=params.ci.yaml).
+seed: 42
+data:
+  sha256: ''
+split:
+  test_size: 0.2
+  validation_size: 0.2
+models:
+  logistic_regression:
+    max_iter: 1000
+  random_forest:
+    n_estimators: 50
+    min_samples_leaf: 2
+  xgboost:
+    scale_pos_weight: auto
+    n_estimators: 50
+    max_depth: 4
+    learning_rate: 0.05
+    subsample: 0.9
+    colsample_bytree: 0.9
+cv:
+  folds: 3
+  repeats: 1
+selection:
+  rule: one_se
+threshold:
+  beta: 2
+  min_precision: 0.5
+calibration:
+  method: isotonic
+  folds: 3
+bootstrap:
+  n: 100
+search:
+  n_iter: 2
+  cv_folds: 2
+  space:
+    random_forest:
+      n_estimators:
+      - 30
+      - 50
+      min_samples_leaf:
+      - 1
+      - 2
+      - 4
+      max_depth:
+      - null
+      - 8
+      - 12
+    xgboost:
+      n_estimators:
+      - 30
+      - 50
+      max_depth:
+      - 3
+      - 4
+      - 5
+      - 6
+      learning_rate:
+      - 0.03
+      - 0.05
+      - 0.1
+      subsample:
+      - 0.8
+      - 0.9
+      - 1.0
+      colsample_bytree:
+      - 0.8
+      - 0.9
+      - 1.0
+monitor:
+  min_rows: 100
+  ks_threshold: 0.2
+  p_value_threshold: 0.01
+  tv_threshold: 0.1
+validate:
+  min_failure_rate: 0.005
+  max_failure_rate: 0.2

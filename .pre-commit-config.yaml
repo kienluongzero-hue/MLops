@@ -1,0 +1,21 @@
+# Install once with `pre-commit install`; run everything with `pre-commit run --all-files`.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: '\.(md|tex)$|^latex-report/generated/|^reports/evidence'
+      - id: end-of-file-fixer
+        exclude: '^latex-report/|^reports/|^dvc\.lock$'
+      - id: check-yaml
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+        exclude: '\.pdf$|\.png$'
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.6
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+        files: '^(src|tests)/'
+      - id: ruff-format
+        files: '^(src|tests)/'

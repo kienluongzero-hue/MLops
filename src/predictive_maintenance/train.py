@@ -225,7 +225,7 @@ def train(
         client = mlflow.MlflowClient()
         client.set_registered_model_alias(REGISTERED_MODEL, "champion", info.registered_model_version)
         mlflow.log_metrics(
-            {f"test_{key}": value for key, value in test_metrics.items() if isinstance(value, (int, float))}
+            {f"test_{key}": value for key, value in test_metrics.items() if isinstance(value, int | float)}
             | {
                 "brier_uncalibrated": calibration["brier_uncalibrated"],
                 "brier_calibrated": calibration["brier_calibrated"],
