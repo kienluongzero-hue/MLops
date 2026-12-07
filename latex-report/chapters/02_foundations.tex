@@ -11,7 +11,7 @@ Precision và recall được tính theo
 \begin{equation}
 F_\beta=(1+\beta^2)\frac{\mathrm{Precision}\cdot\mathrm{Recall}}{\beta^2\mathrm{Precision}+\mathrm{Recall}}.
 \end{equation}
-Với $\beta=2$, recall nhận trọng số lớn hơn precision. Chỉ số này phụ thuộc ngưỡng $t$; do đó chọn ngưỡng trên tập test sẽ làm sai lệch kết quả báo cáo. Trong quy trình của nhóm, $t$ chỉ được tối ưu trên validation.
+Với $\beta=2$, recall nhận trọng số lớn hơn precision. Chỉ số này phụ thuộc ngưỡng $t$; do đó chọn ngưỡng trên tập test sẽ làm sai lệch kết quả báo cáo. Trong quy trình của nhóm, $t$ chỉ được tối ưu trên các dự đoán out-of-fold của tập phát triển, với ràng buộc precision không thấp hơn 0,5.
 
 Đường precision--recall mô tả hiệu năng khi thay đổi ngưỡng. \emph{Average precision} (AP) tổng hợp đường này theo mức tăng recall, không cần chốt trước một ngưỡng. Khi dữ liệu mất cân bằng, đường PR cho biết rõ hơn tỷ lệ dự báo hỏng thật trong số các cảnh báo; nghiên cứu của Saito và Rehmsmeier cũng chỉ ra lợi ích của đường PR trong bối cảnh này \cite{saito2015}. Báo cáo dùng tên ``PR-AUC'' trong bảng để dễ đọc, song số liệu cụ thể được tính bằng \src{sklearn.metrics.average_precision_score}; AP và diện tích nội suy hình thang không hoàn toàn đồng nhất. ROC-AUC vẫn được báo cáo để bổ sung góc nhìn về thứ hạng dương--âm, chứ không thay thế precision và recall tại ngưỡng vận hành.
 
@@ -20,7 +20,7 @@ Logistic Regression ước lượng xác suất thông qua hàm sigmoid của t�
 
 Random Forest là tập hợp nhiều cây quyết định được huấn luyện trên các mẫu bootstrap và lựa chọn tập con thuộc tính, rồi tổng hợp dự đoán \cite{breiman2001}. Mô hình có thể học tương tác phi tuyến và ít cần giả định dạng hàm. Trong triển khai này có 200 cây, mỗi lá tối thiểu hai quan sát và trọng số lớp được cân bằng theo từng mẫu bootstrap. Các lựa chọn này được cố định trước khi nhìn tập test; chúng không phải kết quả của tìm kiếm siêu tham số toàn diện.
 
-XGBoost xây dựng tuần tự các cây tăng cường gradient, tối ưu hàm mất mát có điều chuẩn và hỗ trợ nhiều tối ưu hóa tính toán \cite{chen2016}. Nhóm sử dụng 250 cây, độ sâu tối đa 4, tốc độ học 0,05, tỷ lệ lấy mẫu bản ghi và thuộc tính cùng bằng 0,9. Trong bộ ba ứng viên, XGBoost là mô hình phức tạp hơn, do đó cần đối chiếu trên validation và đánh giá riêng trên test. Giá trị độ quan trọng thuộc tính của mô hình không phải bằng chứng về quan hệ nhân quả.
+XGBoost xây dựng tuần tự các cây tăng cường gradient, tối ưu hàm mất mát có điều chuẩn và hỗ trợ nhiều tối ưu hóa tính toán \cite{chen2016}. Nhóm sử dụng 250 cây, độ sâu tối đa 4, tốc độ học 0,05, tỷ lệ lấy mẫu bản ghi và thuộc tính cùng bằng 0,9. Trong bộ ba ứng viên, XGBoost là mô hình phức tạp hơn, do đó cần đối chiếu bằng cross-validation và đánh giá riêng trên test. Giá trị độ quan trọng thuộc tính của mô hình không phải bằng chứng về quan hệ nhân quả.
 
 \section{Tách dữ liệu và kiểm soát rò rỉ}
 Ba tập có nhiệm vụ khác nhau. Train dùng để khớp bộ biến đổi và tham số mô hình. Validation dùng để so sánh ứng viên và chọn ngưỡng. Test được giữ lại cho một lần đánh giá kết quả đã chọn. Hàm \src{train_test_split} với \src{stratify} giữ tỷ lệ lớp gần nhau giữa các tập; \src{random_state=42} làm phép chia lặp lại được. Pipeline của scikit-learn gói OneHotEncoder, StandardScaler và bộ phân loại để các tham số biến đổi chỉ được học trên train.

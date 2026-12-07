@@ -23,7 +23,7 @@ stages:
 Listing~\ref{lst:dvc} rút gọn cấu hình để thể hiện phụ thuộc, không phải bản thay thế cho tệp trong repository. Hiện dự án chưa có DVC remote. Người clone repository phải chạy stage download từ nguồn UCI và train trên máy mình; họ không thể \src{dvc pull} mô hình từ một kho hiện vật nhóm. SHA-256 của dữ liệu gốc hỗ trợ phát hiện sai khác nếu URL nguồn trả nội dung khác.
 
 \section{MLflow: dấu vết thí nghiệm}
-Trước khi chạy các ứng viên, chương trình đặt tracking URI là \src{sqlite:///mlflow.db} và chọn experiment \src{predictive-maintenance-ai4i}. Mỗi mô hình được khớp trong một MLflow run tên tương ứng. Run lưu tên mô hình, seed, số bản ghi train và validation, ngưỡng đã chọn, các metric validation. Sau khi chọn XGBoost, chương trình ghi thêm metric test và đính kèm mô hình đã xuất vào run được chọn. Giao diện MLflow cho phép so sánh các run và xem cùng một định nghĩa chỉ số \cite{mlflow}.
+Trước khi chạy các ứng viên, chương trình đặt tracking URI là \src{sqlite:///mlflow.db} và chọn experiment \src{predictive-maintenance-ai4i}. Mỗi mô hình được khớp trong một MLflow run tên tương ứng. Run lưu tên mô hình, seed, số bản ghi phát triển, cấu hình cross-validation, siêu tham số tốt nhất, ngưỡng out-of-fold và các metric \src{cv_}. Sau khi chọn XGBoost, chương trình ghi thêm metric test và đính kèm mô hình đã xuất vào run được chọn. Giao diện MLflow cho phép so sánh các run và xem cùng một định nghĩa chỉ số \cite{mlflow}.
 
 SQLite cục bộ là lựa chọn đơn giản cho một máy; tệp database nằm ngoài Git. Khi nhiều thành viên cần cùng một lịch sử, nhóm phải dùng tracking server có kho backend và artifact chung, kiểm soát quyền truy cập và sao lưu. Cũng cần quy ước tên run, tag phiên bản dữ liệu và mã Git nếu quy mô thử nghiệm tăng. Báo cáo hiện tại không tuyên bố đã có model registry hay quy trình chuyển trạng thái mô hình sang production.
 
@@ -38,12 +38,12 @@ POST /predict
 
 {"failure_probability": <gia tri thuc>,
  "predicted_failure": <true hoac false>,
- "threshold": 0.15}
+ "threshold": 0.20}
 \end{lstlisting}
-Listing~\ref{lst:api} cố ý để trống xác suất cụ thể vì đó là kết quả phụ thuộc hiện vật mô hình và không được ghi nhận như một số liệu cố định của báo cáo. Trường ngưỡng thực tế trong JSON có thể hiển thị gần 0,15 do biểu diễn số thực dấu phẩy động. Xác thực hiện tại chỉ kiểm tra miền giá trị rộng, chưa kiểm tra giới hạn vật lý phù hợp từng thiết bị; nếu áp dụng thực tế, hợp đồng cần giới hạn và đơn vị đo được thống nhất với hệ thống thu thập.
+Listing~\ref{lst:api} cố ý để trống xác suất cụ thể vì đó là kết quả phụ thuộc hiện vật mô hình và không được ghi nhận như một số liệu cố định của báo cáo. Trường ngưỡng thực tế trong JSON có thể hiển thị gần 0,20 do biểu diễn số thực dấu phẩy động. Xác thực hiện tại chỉ kiểm tra miền giá trị rộng, chưa kiểm tra giới hạn vật lý phù hợp từng thiết bị; nếu áp dụng thực tế, hợp đồng cần giới hạn và đơn vị đo được thống nhất với hệ thống thu thập.
 
 \section{Docker và đóng gói dịch vụ}
-Dockerfile bắt đầu từ \src{python:3.13-slim}, sao chép cấu hình phụ thuộc và mã nguồn, cài gói cho API, rồi chạy Uvicorn trên cổng 8000 \cite{docker}. Tệp yêu cầu riêng cho API tránh cài MLflow, DVC và công cụ vẽ hình vào image phục vụ. Mô hình không được đóng sẵn trong image; khi chạy container, thư mục \src{artifacts} từ máy chủ được gắn vào \src{/app/artifacts} ở chế độ chỉ đọc. Điều này cho phép thay hiện vật mô hình mà không sửa mã image, nhưng người triển khai phải bảo đảm mô hình được sinh từ phiên bản package tương thích và được kiểm tra trước khi gắn.
+Dockerfile bắt đầu từ \src{python:3.12-slim}, sao chép cấu hình phụ thuộc và mã nguồn, cài gói cho API, rồi chạy Uvicorn trên cổng 8000 \cite{docker}. Tệp yêu cầu riêng cho API tránh cài MLflow, DVC và công cụ vẽ hình vào image phục vụ. Mô hình không được đóng sẵn trong image; khi chạy container, thư mục \src{artifacts} từ máy chủ được gắn vào \src{/app/artifacts} ở chế độ chỉ đọc. Điều này cho phép thay hiện vật mô hình mà không sửa mã image, nhưng người triển khai phải bảo đảm mô hình được sinh từ phiên bản package tương thích và được kiểm tra trước khi gắn.
 
 \begin{lstlisting}[language={},caption={Dựng và chạy API trong Docker},label={lst:docker}]
 docker build -t predictive-maintenance-api .

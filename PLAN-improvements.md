@@ -203,3 +203,38 @@ Mục tiêu: kết quả có khoảng tin cậy, ngưỡng không bị overfit, 
 - [ ] Docker chạy không root, `healthy`, smoke test qua
 - [ ] Monitor có PSI và drift điểm dự đoán
 - [ ] README, báo cáo LaTeX và `MODEL_CARD.md` khớp số liệu mới
+
+---
+
+## PHỤ LỤC — Đối chiếu với slide môn học (`OneDrive_1_8-12-2026.zip`, 22 file)
+
+Đã đọc các bài: Reproducibility (2_1), Configuration (2_3), Debugging ML (3_1), Unit testing (4_1_1), CI (4_1), GitHub Actions (4_2), Pre-commit (4_2), Auto Docker (4_2), Continuous ML/CML (4_2), Deployment (6_2), Monitoring (7). Các bài Docker, Cloud, Scaling, Big data chỉ liếc qua.
+
+### Đã khớp với dự án (pha 1–2)
+| Slide | Dự án |
+|---|---|
+| Reproducibility level 1: cấu hình đưa vào file, có version control | `params.yaml` + DVC `params:` (thay cho Hydra; cùng ý tưởng, ít phụ thuộc hơn) |
+| Reproducibility level 2: quản lý gói/môi trường | `pyproject.toml` pin phiên bản, `.venv`, Docker |
+| Data testing, model testing, training testing | `test_data.py`, `test_validate.py`, `test_train.py`, `test_pipeline_end_to_end.py` |
+| Seed everything | `seed` trong `params.yaml`, test tái lập |
+| Coverage | `pytest-cov`, 87% |
+
+### Việc nên bổ sung (đã có trong pha 3–4 hoặc mới)
+| # | Từ slide | Việc làm | Pha |
+|---|---|---|---|
+| S1 | Pre-commit | `.pre-commit-config.yaml` (ruff, trailing-whitespace, end-of-file-fixer, check-yaml, check-added-large-files); chạy `pre-commit run --all-files` | 4 (đã có ở 4.4) |
+| S2 | GitHub Actions: matrix + cache | Matrix Python 3.12/3.13 × ubuntu/windows; `cache: pip`; so sánh thời gian có/không cache | 4 |
+| S3 | GitHub Actions: coverage | Upload coverage (Codecov hoặc artifact), đặt ngưỡng `--cov-fail-under=80` | 4 |
+| S4 | Branch protection | Bắt buộc CI xanh trước khi merge vào `main` (cấu hình trên GitHub, không phải code) | 4 |
+| S5 | Auto Docker | Workflow build và push image lên GHCR/Docker Hub, tag bằng `$GITHUB_SHA`, secrets cho token; thêm bước `docker run` + smoke test | 4 (mở rộng 4.4) |
+| S6 | CML | Workflow chạy train trên PR (dữ liệu tổng hợp) và comment bảng `dvc metrics diff` + hình `model_evaluation.png` lên PR | 4 (mới) |
+| S7 | Debugging ML: overfit một batch nhỏ | Test: huấn luyện trên ~50 dòng, AP train ≈ 1; nếu không thì pipeline có lỗi | 3 (mới, rẻ) |
+| S8 | Unit testing: `parametrize`, `hypothesis` | Parametrize theo `Type` và theo từng mô hình; hypothesis cho `MachineReading` | 3–4 |
+| S9 | Debugging: cProfile | Đo thời gian suy luận và đặt ngân sách độ trễ (ví dụ p95 < 50 ms cho một bản ghi) trong test hiệu năng | 4 |
+| S10 | Deployment: batch vs online | Đã có `/predict/batch` (4.1); thêm CLI `predict_batch` đọc CSV, ghi CSV để dùng không cần HTTP | 4 |
+| S11 | Monitoring: 3 nhóm số liệu (vận hành, dự đoán, đặc trưng) | Vận hành: `/metrics` (độ trễ, thông lượng); dự đoán: drift điểm + tỷ lệ cảnh báo (4.2); đặc trưng: PSI + KS (đã có KS) | 4 |
+| S12 | Monitoring: schema bằng pydantic, cảnh báo, dashboard | Giữ schema trong `MachineReading`; thêm ngưỡng cảnh báo gửi qua log/webhook; tùy chọn Grafana đọc `/metrics` | 4 (tùy chọn) |
+| S13 | Reproducibility: ghi lại phần cứng/môi trường | `model_card.json` ghi phiên bản Python, thư viện, hệ điều hành, CPU | 3 |
+| S14 | Documentation (bài 11) | Chưa đọc kỹ; cân nhắc docstring + mkdocs nếu bài yêu cầu | sau |
+
+Ghi chú: S1–S4 và S11–S12 trùng ý với kế hoạch gốc; S5–S10 và S13 là bổ sung mới. Slide dùng Hydra cho cấu hình; dự án giữ `params.yaml` vì DVC theo dõi trực tiếp (`dvc params diff`, `dvc exp`). Nếu giảng viên yêu cầu Hydra, có thể thêm một lớp mỏng đọc `params.yaml` qua OmegaConf mà không đổi DVC.

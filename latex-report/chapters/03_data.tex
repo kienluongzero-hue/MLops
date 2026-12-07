@@ -41,7 +41,7 @@ Các cột chế độ hỏng có số dương lần lượt là TWF 46, HDF 115
 \begin{figure}[H]\centering\includegraphics[width=.82\textwidth]{failure_modes.png}\caption{Số bản ghi dương theo từng cột chế độ hỏng; các nhóm có thể chồng lấn.}\label{fig:modes}\end{figure}
 
 \section{Thiết kế phép chia tập}
-Đầu tiên nhóm tách 20\% bản ghi làm test, có phân tầng theo nhãn. Sau đó lấy 20\% của phần 80\% còn lại làm validation. Kết quả là tỷ lệ 64/16/20, seed 42. Bảng~\ref{tab:split} cho thấy tỷ lệ hỏng được duy trì gần như nhau. Test được giữ riêng cho đến khi chọn xong mô hình và ngưỡng.
+Nhóm tách 20\% bản ghi làm test, có phân tầng theo nhãn, seed 42. Phần 80\% còn lại là tập phát triển, dùng cho cross-validation lặp 5 fold $\times$ 3 lần, tìm siêu tham số, hiệu chỉnh xác suất và chọn ngưỡng; không còn tập validation cố định, vì tập 1.600 bản ghi với 54 ca hỏng quá nhỏ để vừa chọn mô hình vừa chọn ngưỡng. Bảng~\ref{tab:split} cho thấy tỷ lệ hỏng được duy trì gần như nhau. Test được giữ riêng cho đến khi chọn xong mô hình, siêu tham số, hiệu chỉnh và ngưỡng.
 
 \begin{table}[H]\centering\caption{Phân chia dữ liệu dùng trong thực nghiệm}\label{tab:split}
 \begin{tabular}{lrrr}\toprule Tập & Số bản ghi & Số hỏng & Tỷ lệ hỏng\\\midrule

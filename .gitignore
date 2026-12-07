@@ -15,3 +15,4 @@ latex-report/build/
 tmp/
 .coverage
 .ruff_cache/
+OneDrive_*.zip

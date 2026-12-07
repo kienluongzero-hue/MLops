@@ -1,6 +1,6 @@
 \chapter{Kết luận và hướng phát triển}
 \section{Kết quả đạt được}
-Nhóm đã xây dựng một dự án MLOps từ dữ liệu \dataset{} đến dịch vụ dự đoán và báo cáo giám sát. Dữ liệu được tải và xác thực, sáu thuộc tính đầu vào được định nghĩa nhất quán, phép chia train/validation/test có phân tầng, ba ứng viên được so sánh theo AP, ngưỡng được chọn trên validation bằng $F_2$. XGBoost được chọn với ngưỡng 0,15; trên test, mô hình đạt AP 0,825 và phát hiện 54 trong 68 bản ghi hỏng. Bên cạnh mô hình, dự án có DVC, MLflow, FastAPI, Docker, GitHub Actions và chương trình tạo bằng chứng cho báo cáo.
+Nhóm đã xây dựng một dự án MLOps từ dữ liệu \dataset{} đến dịch vụ dự đoán và báo cáo giám sát. Dữ liệu được tải và xác thực, sáu thuộc tính đầu vào được định nghĩa nhất quán, phép chia phát triển/test có phân tầng, ba ứng viên được so sánh bằng cross-validation lặp theo AP, ngưỡng được chọn trên dự đoán out-of-fold bằng $F_2$. XGBoost hiệu chỉnh được chọn với ngưỡng 0,20; trên test, mô hình đạt AP 0,841 (khoảng tin cậy 95\%: 0,759--0,909) và phát hiện 55 trong 68 bản ghi hỏng. Bên cạnh mô hình, dự án có DVC, MLflow, FastAPI, Docker, GitHub Actions và chương trình tạo bằng chứng cho báo cáo.
 
 Thử nghiệm monitor cho thấy lô bình thường trả \src{ok} và lô dịch chuyển trả \src{alert} ở đúng ba thuộc tính được sửa. Kết quả này xác nhận đường xử lý của bản mẫu ở tình huống kiểm tra đã thiết kế. Báo cáo trình bày đầy đủ nguồn gốc số liệu, ma trận nhầm lẫn và điều kiện của các ngưỡng, để người đọc có thể phân biệt số đo thực nghiệm với định hướng phát triển.
 
