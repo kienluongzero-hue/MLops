@@ -34,14 +34,16 @@ Với seed 42, tỷ lệ hỏng là 3,39%. Dữ liệu chia thành 8.000 bản g
 ## Chạy nhanh (Linux / macOS / WSL)
 
 ```bash
-make setup        # tạo .venv và cài phụ thuộc
-dvc pull          # lấy dữ liệu + mô hình từ remote cục bộ ../dvc-store (nếu có)
-make train        # dvc repro: download → validate → train
-make test         # pytest + coverage
+make setup        # tạo .venv và cài phụ thuộc (khoảng 2-3 phút)
+make train        # dvc repro: tải dữ liệu UCI -> validate -> train -> package (khoảng 2-3 phút, cần mạng)
+make test         # pytest + coverage (khoảng 1 phút)
 make lint         # ruff
-make api          # http://127.0.0.1:8000
+make api          # http://127.0.0.1:8000  (tài liệu tương tác ở /docs)
+make monitor-demo # giám sát lô bình thường và lô dịch chuyển
 make docker       # build và chạy container (cần artifacts/ đã huấn luyện)
 ```
+
+Các lệnh `make` tự dùng `.venv` nên không cần `source .venv/bin/activate`. Lệnh `dvc pull` chỉ dùng được trên máy đã tạo remote `../dvc-store`; với bản clone mới hãy chạy `make train`, kết quả giống hệt (đã kiểm tra: cùng số liệu test).
 
 Tham số (seed, kích thước chia, siêu tham số mô hình, ngưỡng giám sát) nằm trong `params.yaml`; DVC chỉ chạy lại stage bị ảnh hưởng khi bạn đổi chúng, ví dụ `dvc exp run -S models.xgboost.max_depth=6`. Dùng `dvc metrics show` và `dvc params diff` để so sánh. File tải về được kiểm tra SHA-256 theo `data.sha256`; nếu UCI đổi dữ liệu, bước `download` dừng với lỗi rõ ràng. Số liệu baseline trước cải tiến lưu ở `reports/baseline_metrics.json`.
 
