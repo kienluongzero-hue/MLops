@@ -2,6 +2,8 @@
 
 VENV ?= .venv
 PY := $(VENV)/bin/python
+# dvc.yaml runs plain `python -m ...`; put the project venv first so make works without `source .venv/bin/activate`.
+VENV_PATH := $(abspath $(VENV))/bin:$(PATH)
 
 setup:
 	python3 -m venv $(VENV)
@@ -11,7 +13,7 @@ data:
 	$(PY) -m predictive_maintenance.data
 
 train:
-	$(VENV)/bin/dvc repro
+	PATH="$(VENV_PATH)" $(VENV)/bin/dvc repro
 
 test:
 	$(PY) -m pytest --cov=predictive_maintenance
