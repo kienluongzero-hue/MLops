@@ -27,6 +27,7 @@ stages:
       - pyproject.toml
     params:
       - seed
+      - features
       - split
       - models
       - cv

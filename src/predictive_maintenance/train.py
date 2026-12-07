@@ -16,12 +16,12 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss
 from sklearn.model_selection import RandomizedSearchCV, StratifiedKFold, cross_val_predict
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 from xgboost import XGBClassifier
 
 from .config import load_params
 from .evaluate import bootstrap_ci, choose_threshold, cross_validate_oof, evaluate
-from .features import FEATURES, NUMERIC_FEATURES, select_features
+from .features import DERIVED_FEATURES, FEATURES, NUMERIC_FEATURES, add_physical_features, select_features
 from .provenance import file_md5, git_state
 from .splits import develop_split
 
@@ -36,14 +36,24 @@ REGISTERED_MODEL = "predictive-maintenance"
 COMPLEXITY_ORDER = ["logistic_regression", "random_forest", "xgboost"]
 
 
-def make_pipeline(estimator):
+def make_pipeline(estimator, physical=None):
+    """Raw features in; optional physical features, encoding and scaling inside the pipeline.
+
+    physical=None reads features.physical from params.yaml (set it to false for an ablation run).
+    """
+    if physical is None:
+        physical = load_params().get("features", {}).get("physical", True)
+    numeric = NUMERIC_FEATURES + (DERIVED_FEATURES if physical else [])
     preprocess = ColumnTransformer(
         [
             ("category", OneHotEncoder(handle_unknown="ignore"), ["Type"]),
-            ("numeric", StandardScaler(), NUMERIC_FEATURES),
+            ("numeric", StandardScaler(), numeric),
         ]
     )
-    return Pipeline([("preprocess", preprocess), ("model", estimator)])
+    steps = []
+    if physical:
+        steps.append(("derive", FunctionTransformer(add_physical_features, validate=False)))
+    return Pipeline([*steps, ("preprocess", preprocess), ("model", estimator)])
 
 
 def candidates(y_develop=None, params=None):

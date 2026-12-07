@@ -9,7 +9,7 @@ stages:
       size: 1902
     params:
       params.yaml:
-        data.sha256:
+        data.sha256: 
           dc6630cd9b1f0f853922fad78a1b6436570d3f1ec863f1dd5c4340ac56bc8a8e
     outs:
     - path: data/raw/ai4i2020.csv
@@ -33,8 +33,8 @@ stages:
       size: 425
     - path: src/predictive_maintenance
       hash: md5
-      md5: 991ef993ce2b65a685eabeb1776ee476.dir
-      size: 173262
+      md5: 94e6d58b3082614919611840eab92623.dir
+      size: 175952
       nfiles: 36
     params:
       params.yaml:
@@ -46,6 +46,8 @@ stages:
         cv:
           folds: 5
           repeats: 3
+        features:
+          physical: true
         models:
           logistic_regression:
             max_iter: 1000
@@ -73,7 +75,7 @@ stages:
               - 2
               - 4
               max_depth:
-              -
+              - 
               - 8
               - 12
             xgboost:
@@ -110,16 +112,16 @@ stages:
     outs:
     - path: artifacts/metrics.json
       hash: md5
-      md5: 7701c3acab4fd60af38d611c12302fee
-      size: 2816
+      md5: 37dd9ace91fb8c78c9314a575393ecc7
+      size: 2868
     - path: artifacts/model.joblib
       hash: md5
-      md5: 458494c3a87dbb2b6edd4b79f4d84cae
-      size: 5031576
+      md5: 059d8f1d95a586ec6426d52222b88ce6
+      size: 15220632
     - path: artifacts/oof_scores.csv
       hash: md5
-      md5: 0c5e60624267390efbe7b3ddcdcb1168
-      size: 170292
+      md5: 188e951afb8ba88cf3e094fb655315b8
+      size: 186629
     - path: artifacts/reference.csv
       hash: md5
       md5: aeb9bddb759cce17331ecbcec49e0704
@@ -133,8 +135,8 @@ stages:
       size: 522048
     - path: src/predictive_maintenance/features.py
       hash: md5
-      md5: 3991e139c42e32f2d1e7d8b1ff3c5de0
-      size: 972
+      md5: e2e32fb395a3d5e2611b6296f8131f26
+      size: 1781
     - path: src/predictive_maintenance/validate.py
       hash: md5
       md5: 44f4a84f958eb70dec83eb9db2b42cc8
@@ -154,12 +156,12 @@ stages:
     deps:
     - path: artifacts/metrics.json
       hash: md5
-      md5: 7701c3acab4fd60af38d611c12302fee
-      size: 2816
+      md5: 37dd9ace91fb8c78c9314a575393ecc7
+      size: 2868
     - path: artifacts/model.joblib
       hash: md5
-      md5: 458494c3a87dbb2b6edd4b79f4d84cae
-      size: 5031576
+      md5: 059d8f1d95a586ec6426d52222b88ce6
+      size: 15220632
     - path: artifacts/reference.csv
       hash: md5
       md5: aeb9bddb759cce17331ecbcec49e0704
@@ -179,9 +181,9 @@ stages:
     outs:
     - path: artifacts/MODEL_CARD.md
       hash: md5
-      md5: 02468fb06e64dd5931afa7331997038b
-      size: 1879
+      md5: b0f4cc4523ec30435f01734285b5588b
+      size: 1884
     - path: artifacts/model_card.json
       hash: md5
-      md5: e983736c3e986ffa376d8b3c61bbe298
-      size: 2530
+      md5: 6812872eebf5cc0a8b321eafe8642577
+      size: 2573

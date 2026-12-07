@@ -3,6 +3,9 @@ seed: 42
 data:
   sha256: dc6630cd9b1f0f853922fad78a1b6436570d3f1ec863f1dd5c4340ac56bc8a8e
 
+features:
+  physical: true   # add temperature difference, power and wear x torque inside the pipeline
+
 split:
   test_size: 0.2
   validation_size: 0.2

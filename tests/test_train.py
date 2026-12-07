@@ -1,6 +1,8 @@
 import json
 
 import joblib
+import numpy as np
+import pandas as pd
 import pytest
 
 from predictive_maintenance.features import FEATURES
@@ -101,3 +103,40 @@ def test_each_candidate_outputs_valid_probabilities(model_name, synthetic_frame,
     assert proba.shape == (100, 2)
     assert ((proba >= 0) & (proba <= 1)).all()
     assert proba.sum(axis=1) == pytest.approx(1.0)
+
+
+def test_physical_features_follow_the_dataset_definitions():
+    from predictive_maintenance.features import DERIVED_FEATURES, add_physical_features
+
+    frame = pd.DataFrame(
+        [
+            {
+                "Type": "L",
+                "Air temperature [K]": 300.0,
+                "Process temperature [K]": 310.0,
+                "Rotational speed [rpm]": 1500,
+                "Torque [Nm]": 40.0,
+                "Tool wear [min]": 100,
+            }
+        ]
+    )
+    out = add_physical_features(frame)
+    assert out["Temperature difference [K]"].iloc[0] == pytest.approx(10.0)
+    assert out["Power [W]"].iloc[0] == pytest.approx(40.0 * 1500 * 2 * np.pi / 60)
+    assert out["Wear x torque [min Nm]"].iloc[0] == pytest.approx(4000.0)
+    assert set(DERIVED_FEATURES) <= set(out.columns) and set(frame.columns) <= set(out.columns)
+    assert not set(DERIVED_FEATURES) & set(frame.columns)
+
+
+@pytest.mark.parametrize("physical", [True, False])
+def test_pipeline_accepts_only_raw_columns_with_or_without_physical_features(physical, synthetic_frame):
+    from sklearn.linear_model import LogisticRegression
+
+    from predictive_maintenance.features import FEATURES, select_features
+    from predictive_maintenance.train import make_pipeline
+
+    x, y = select_features(synthetic_frame)
+    model = make_pipeline(LogisticRegression(max_iter=500), physical=physical).fit(x.head(800), y.head(800))
+    assert list(x.columns) == FEATURES
+    assert model.predict_proba(x.tail(5)).shape == (5, 2)
+    assert ("derive" in model.named_steps) is physical
