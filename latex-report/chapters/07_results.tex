@@ -78,6 +78,10 @@ Lô bình thường có trạng thái \src{ok}; sáu thống kê đều dưới 
 
 \begin{figure}[H]\centering\includegraphics[width=.98\textwidth]{drift_scores.png}\caption{Thống kê so sánh từng thuộc tính giữa lô bình thường, lô dịch chuyển và tập train.}\label{fig:drift}\end{figure}
 
+Hình~\ref{fig:monitor_cli} là kết quả chạy monitor từ dòng lệnh trên hai lô. Mỗi lần chạy in tóm tắt gồm trạng thái, số bản ghi, danh sách thuộc tính lệch và lỗi chất lượng dữ liệu; báo cáo JSON đầy đủ, gồm thống kê và p-value từng thuộc tính, được ghi vào \src{artifacts/monitoring}.
+
+\begin{figure}[H]\centering{\setlength{\fboxsep}{0pt}\fbox{\includegraphics[width=.98\textwidth]{monitor_drift.png}}}\caption{Chạy monitor trên lô bình thường (\src{ok}) và lô dịch chuyển (\src{alert} ở \src{Type}, nhiệt độ không khí và mô-men xoắn).}\label{fig:monitor_cli}\end{figure}
+
 Nhóm cũng chạy thử vòng giám sát qua dịch vụ: gửi một phần lô dịch chuyển tới \src{/predict/batch}, rồi chạy monitor trực tiếp trên nhật ký \src{predictions.jsonl}. Monitor đọc được nhật ký, phát hiện cùng ba thuộc tính lệch và báo cáo thêm tỷ lệ từng trạng thái dự đoán cùng tỷ lệ cảnh báo, cao hơn nhiều so với tỷ lệ hỏng khoảng 3\% của dữ liệu huấn luyện. Điều đó hợp lý vì lô dịch chuyển có nhiệt độ và mô-men cao hơn, đẩy nhiều bản ghi vào vùng HDF và PWF. Đây là ví dụ cho thấy tỷ lệ dự đoán là tín hiệu bổ sung khi chưa có nhãn thật, nhưng thử nghiệm này chạy thủ công và không phải một phần của pipeline, nên báo cáo không đưa số liệu của nó vào bảng.
 
 Một hệ thống phát hiện đúng ba biến được sửa là kiểm tra logic hữu ích. Nó không chứng minh ngưỡng hiện tại có tỷ lệ báo giả phù hợp trong dữ liệu thật. Monitor chỉ đo phân phối từng thuộc tính riêng lẻ; quan hệ giữa hai cảm biến, như chênh lệch nhiệt độ quyết định HDF, có thể thay đổi mà các phân phối biên vẫn gần như cũ. Khi triển khai thật, cần theo dõi thêm các đặc trưng dẫn xuất có ý nghĩa vật lý, miền hợp lệ theo thiết bị, nhãn đến trễ và chỉ số mô hình theo từng chế độ hỏng sau khi có nhãn.
