@@ -15,6 +15,7 @@
 \usepackage{fancyhdr}
 \usepackage{enumitem}
 \usepackage{listings,xcolor}
+\usepackage{tikz}
 \usepackage{hyperref}
 \usepackage{xurl}
 \usepackage{microtype}
@@ -49,25 +50,36 @@
 \begin{document}
 \pagenumbering{roman}
 \begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+\draw[line width=1.6pt] ([xshift=2.0cm,yshift=-2.0cm]current page.north west) rectangle ([xshift=-1.8cm,yshift=2.0cm]current page.south east);
+\draw[line width=0.5pt] ([xshift=2.15cm,yshift=-2.15cm]current page.north west) rectangle ([xshift=-1.95cm,yshift=2.15cm]current page.south east);
+\end{tikzpicture}\par
 \centering
-{\large BỘ GIÁO DỤC VÀ ĐÀO TẠO\par}
-\vspace{0.4cm}
-{\large BÁO CÁO HỌC PHẦN\par}
-\vspace{2.8cm}
-{\Large\bfseries VẬN HÀNH HỆ THỐNG HỌC MÁY\par}
+\singlespacing
+\vspace*{0.2cm}
+{\large ĐẠI HỌC BÁCH KHOA HÀ NỘI\par}
+{\large\bfseries TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG\par}
 \vspace{1.0cm}
-{\Huge\bfseries HỆ THỐNG MLOps CHO BẢO TRÌ DỰ ĐOÁN\par}
+\includegraphics[width=2.6cm]{logoBK.png}\par
+\vspace{1.2cm}
+{\LARGE\bfseries BÁO CÁO BÀI TẬP LỚN\par}
 \vspace{0.4cm}
-{\Large Phân loại trạng thái hỏng máy trên dữ liệu AI4I 2020\par}
-\vspace{2cm}
-\begin{tabular}{ll}
-\textbf{Nhóm thực hiện:} & Lương Trung Kiên --- 20250386E\\
-& Hà Vĩnh Phước --- 20241617E\\
-& Nguyễn Văn Tuấn Tú --- 20260079E\\
-\textbf{Mã nguồn:} & \url{https://github.com/kienluongzero-hue/MLops}
-\end{tabular}
+{\large HỌC PHẦN: VẬN HÀNH HỆ THỐNG HỌC MÁY\par}
+\vspace{1.4cm}
+{\LARGE\bfseries HỆ THỐNG MLOps CHO BẢO TRÌ DỰ ĐOÁN\par}
+\vspace{0.3cm}
+{\Large\bfseries Phân loại trạng thái hỏng máy\\ trên dữ liệu AI4I 2020\par}
+\vspace{1.6cm}
+{\large
+\begin{tabular}{@{}l@{\hspace{0.6cm}}l@{\hspace{0.6cm}}l@{}}
+Nhóm thực hiện: & Lương Trung Kiên & 20250386E\\
+& Hà Vĩnh Phước & 20241617E\\
+& Nguyễn Văn Tuấn Tú & 20260079E\\[0.3cm]
+Giảng viên hướng dẫn: & TS. Trần Văn Đặng & \\
+\end{tabular}\par}
 \vfill
-{\large Tháng 12 năm 2026\par}
+{\large Hà Nội, 12/2026\par}
+\vspace*{0.3cm}
 \end{titlepage}
 \clearpage
 \chapter*{Tóm tắt}
