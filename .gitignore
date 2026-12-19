@@ -5,8 +5,11 @@ __pycache__/
 *.egg-info/
 data/raw/
 data/monitoring/
+data/processed/
+logs/
 artifacts/
 mlruns/
+mlartifacts/
 mlflow.db
 .dvc/cache/
 .dvc/tmp/

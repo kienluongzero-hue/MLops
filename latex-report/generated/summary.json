@@ -1,6 +1,7 @@
 {
   "dataset_sha256": "dc6630cd9b1f0f853922fad78a1b6436570d3f1ec863f1dd5c4340ac56bc8a8e",
-  "rows": 10000,
+  "raw_rows": 10000,
+  "labelled_rows": 9991,
   "columns": [
     "UDI",
     "Product ID",
@@ -18,11 +19,28 @@
     "RNF"
   ],
   "missing_values": 0,
-  "failures": 339,
-  "type_counts": {
-    "L": 6000,
-    "M": 2997,
-    "H": 1003
+  "failures": 330,
+  "state_counts": {
+    "No Failure": 9661,
+    "TWF": 46,
+    "HDF": 115,
+    "PWF": 91,
+    "OSF": 78
   },
-  "seed": 42
+  "state_descriptions": {
+    "No Failure": "No failure",
+    "TWF": "Tool wear failure",
+    "HDF": "Heat dissipation failure",
+    "PWF": "Power failure",
+    "OSF": "Overstrain failure"
+  },
+  "type_counts": {
+    "L": 5996,
+    "M": 2993,
+    "H": 1002
+  },
+  "seed": 42,
+  "selected_model": "xgboost",
+  "model_version": "predictive-maintenance-failure-state/4",
+  "threshold": 0.87
 }

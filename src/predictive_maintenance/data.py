@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .features import select_features
+from .features import assign_failure_states
 
 SOURCE = "https://archive.ics.uci.edu/static/public/601/ai4i%2B2020%2Bpredictive%2Bmaintenance%2Bdataset.zip"
 DEFAULT_OUTPUT = Path("data/raw/ai4i2020.csv")
@@ -22,7 +22,7 @@ def download(output: Path = DEFAULT_OUTPUT) -> Path:
         with zipped.open("ai4i2020.csv") as csv_file:
             content = csv_file.read()
     frame = pd.read_csv(io.BytesIO(content))
-    select_features(frame)
+    assign_failure_states(frame)  # fail fast if the published schema changes
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(content)
     print(f"Downloaded {len(frame)} rows to {output}")

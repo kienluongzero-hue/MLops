@@ -5,8 +5,8 @@ stages:
     deps:
     - path: src/predictive_maintenance/data.py
       hash: md5
-      md5: 18cf337a1f9406915e489ecc02bbb166
-      size: 1163
+      md5: 78e29d2c83179e52207129a679ceee59
+      size: 1220
     outs:
     - path: data/raw/ai4i2020.csv
       hash: md5
@@ -15,36 +15,214 @@ stages:
   train:
     cmd: python -m predictive_maintenance.train
     deps:
+    - path: data/processed/ai4i_failure_states.csv
+      hash: md5
+      md5: 286f38c95a4448b2fcf57702ec3c2002
+      size: 431178
+    - path: pyproject.toml
+      hash: md5
+      md5: 6253113a04f63f298b7bf9b9cf9534af
+      size: 1125
+    - path: src/predictive_maintenance/decision.py
+      hash: md5
+      md5: 525925636cc2107a6a2e8ddc61253468
+      size: 692
+    - path: src/predictive_maintenance/features.py
+      hash: md5
+      md5: a03a36bd09af06739d0dad5ae5411e56
+      size: 3767
+    - path: src/predictive_maintenance/splits.py
+      hash: md5
+      md5: d50a7f5ac99b75683f1cba9750d4c8b5
+      size: 775
+    - path: src/predictive_maintenance/train.py
+      hash: md5
+      md5: 77762100ee89a637721c582c9eb34dfe
+      size: 15764
+    params:
+      params.yaml:
+        mlflow:
+          experiment: predictive-maintenance-failure-state
+          registered_model: predictive-maintenance-failure-state
+          alias: champion
+        seed: 42
+        split:
+          test_size: 0.2
+          validation_size: 0.2
+        train:
+          selection_metric: macro_f1
+          alert_beta: 2
+          threshold_grid:
+            start: 0.05
+            stop: 0.95
+            num: 91
+          models:
+            logistic_regression:
+              C: 1.0
+              max_iter: 3000
+            random_forest:
+              n_estimators: 300
+              min_samples_leaf: 2
+            xgboost:
+              n_estimators: 300
+              max_depth: 4
+              learning_rate: 0.05
+              subsample: 0.9
+              colsample_bytree: 0.9
+    outs:
+    - path: artifacts/metrics.json
+      hash: md5
+      md5: f06be90aa9b43fa42da5be4e847765b2
+      size: 9225
+    - path: artifacts/model.joblib
+      hash: md5
+      md5: cdef922ac2fd93f2ade8166d005dbcc6
+      size: 1885739
+    - path: artifacts/plots/confusion_test.csv
+      hash: md5
+      md5: 967962a9fd945b1f1f78ff92bc5ecd06
+      size: 43078
+    - path: artifacts/plots/threshold_validation.csv
+      hash: md5
+      md5: c8c9512062867d8697da9ae4f41f3c38
+      size: 1273
+    - path: artifacts/reference.csv
+      hash: md5
+      md5: 5980948f647bee5305009dea795ed230
+      size: 175803
+    - path: artifacts/scores.json
+      hash: md5
+      md5: c9bdb598db13369f5cad9e10ad087407
+      size: 449
+  prepare:
+    cmd: python -m predictive_maintenance.prepare
+    deps:
     - path: data/raw/ai4i2020.csv
       hash: md5
       md5: f0adaa9c5e25366c6df1cc2684479871
       size: 522048
-    - path: pyproject.toml
-      hash: md5
-      md5: d45357e3f004fd55bb50fa66b20c7571
-      size: 697
     - path: src/predictive_maintenance/features.py
       hash: md5
-      md5: 3991e139c42e32f2d1e7d8b1ff3c5de0
-      size: 972
-    - path: src/predictive_maintenance/splits.py
+      md5: a03a36bd09af06739d0dad5ae5411e56
+      size: 3767
+    - path: src/predictive_maintenance/prepare.py
       hash: md5
-      md5: ad2c1bc644b9ee388588576461564602
-      size: 536
-    - path: src/predictive_maintenance/train.py
-      hash: md5
-      md5: 0604314ed5ce08724626b3e6a960b7d2
-      size: 6444
+      md5: e33afbfaf3786bbd7e3a5cf01eaecc05
+      size: 1403
     outs:
-    - path: artifacts/metrics.json
+    - path: artifacts/label_summary.json
       hash: md5
-      md5: 2a63c78202850918bd50ae17e68d4c6b
-      size: 1776
-    - path: artifacts/model.joblib
+      md5: c7772fed7b9b5d03aec88483e4cc0627
+      size: 440
+    - path: data/processed/ai4i_failure_states.csv
       hash: md5
-      md5: c508dbd594a2ac6bad2b72adac4d3ffb
-      size: 376709
+      md5: 286f38c95a4448b2fcf57702ec3c2002
+      size: 431178
+  monitor_demo:
+    cmd:
+    - python -m predictive_maintenance.simulate --output 
+      data/monitoring/normal.csv
+    - python -m predictive_maintenance.simulate --drift --output 
+      data/monitoring/drifted.csv
+    - python -m predictive_maintenance.monitor --current 
+      data/monitoring/normal.csv --output artifacts/monitoring/normal.json
+    - python -m predictive_maintenance.monitor --current 
+      data/monitoring/drifted.csv --output artifacts/monitoring/drifted.json
+    deps:
     - path: artifacts/reference.csv
       hash: md5
-      md5: 5ddd9f9d79d2c1bcad61c6818c7da3b2
-      size: 182377
+      md5: 5980948f647bee5305009dea795ed230
+      size: 175803
+    - path: data/processed/ai4i_failure_states.csv
+      hash: md5
+      md5: 286f38c95a4448b2fcf57702ec3c2002
+      size: 431178
+    - path: src/predictive_maintenance/monitor.py
+      hash: md5
+      md5: ccb31b1ea6cc79d7cfcc37fc5ba67b8e
+      size: 6388
+    - path: src/predictive_maintenance/simulate.py
+      hash: md5
+      md5: e46ca26aaff0663e12f26e6459cc42fb
+      size: 1825
+    params:
+      params.yaml:
+        monitor:
+          rows: 500
+          min_rows: 100
+          ks_threshold: 0.2
+          p_value_threshold: 0.01
+          tv_threshold: 0.1
+        seed: 42
+        split:
+          test_size: 0.2
+          validation_size: 0.2
+    outs:
+    - path: artifacts/monitoring/drifted.json
+      hash: md5
+      md5: 5ea027cd57774cf249ae8d599f07d619
+      size: 2128
+    - path: artifacts/monitoring/normal.json
+      hash: md5
+      md5: 0683df42771975be1247825929811293
+      size: 2065
+    - path: data/monitoring/drifted.csv
+      hash: md5
+      md5: a688d48c7e46a43c92808551a3bdf059
+      size: 13852
+    - path: data/monitoring/normal.csv
+      hash: md5
+      md5: 2dc4cac33ccc7e731861313dc4ded88e
+      size: 13852
+  report:
+    cmd: python -m predictive_maintenance.report
+    deps:
+    - path: artifacts/label_summary.json
+      hash: md5
+      md5: c7772fed7b9b5d03aec88483e4cc0627
+      size: 440
+    - path: artifacts/metrics.json
+      hash: md5
+      md5: f06be90aa9b43fa42da5be4e847765b2
+      size: 9225
+    - path: artifacts/model.joblib
+      hash: md5
+      md5: cdef922ac2fd93f2ade8166d005dbcc6
+      size: 1885739
+    - path: artifacts/monitoring/drifted.json
+      hash: md5
+      md5: 5ea027cd57774cf249ae8d599f07d619
+      size: 2128
+    - path: artifacts/monitoring/normal.json
+      hash: md5
+      md5: 0683df42771975be1247825929811293
+      size: 2065
+    - path: data/processed/ai4i_failure_states.csv
+      hash: md5
+      md5: 286f38c95a4448b2fcf57702ec3c2002
+      size: 431178
+    - path: data/raw/ai4i2020.csv
+      hash: md5
+      md5: f0adaa9c5e25366c6df1cc2684479871
+      size: 522048
+    - path: src/predictive_maintenance/report.py
+      hash: md5
+      md5: 34de333fef51930ae6bb7c710e55820e
+      size: 13674
+    outs:
+    - path: reports/evidence.json
+      hash: md5
+      md5: 65d0f7160ffaf5a9dee93fbede4196b7
+      size: 15735
+    - path: reports/evidence.md
+      hash: md5
+      md5: 39e314a7048c4fe13c2661910afce7cd
+      size: 5654
+    - path: reports/figures/drift_scores.png
+      hash: md5
+      md5: b6a22ebf30789f89e2d11ee7402dcdcd
+      size: 44927
+    - path: reports/figures/model_evaluation.png
+      hash: md5
+      md5: 2b52522606b9f4968fae661c59392d11
+      size: 79751

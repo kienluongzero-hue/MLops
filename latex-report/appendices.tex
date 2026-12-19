@@ -1,54 +1,57 @@
 \chapter{Hướng dẫn tái tạo thực nghiệm}
 \section{Điều kiện chạy}
-Máy cần Python từ 3.11 đến dưới 3.14, Git và kết nối đến nguồn UCI khi tải dữ liệu. Docker Desktop chỉ cần cho bước chạy API trong container. Các lệnh sau được viết theo PowerShell ở thư mục gốc repository. Việc cài package dùng \src{pyproject.toml}; môi trường chạy báo cáo cụ thể dùng Python 3.13.12. Nếu người đọc dùng phiên bản thư viện khác, cần so sánh kết quả trong \src{artifacts/metrics.json} thay vì giả định mọi chữ số thập phân giống nhau.
+Máy cần Python từ 3.11 đến dưới 3.14, Git và kết nối đến nguồn UCI khi tải dữ liệu. Docker Desktop chỉ cần cho bước chạy API hoặc MLflow server trong container. Các lệnh sau được viết theo PowerShell ở thư mục gốc repository. Việc cài package dùng \src{pyproject.toml}; môi trường chạy báo cáo cụ thể dùng Python 3.12.10. Nếu người đọc dùng phiên bản thư viện khác, cần so sánh kết quả trong \src{artifacts/metrics.json} thay vì giả định mọi chữ số thập phân giống nhau.
 
 \begin{lstlisting}[language={},caption={Tạo môi trường và cài phụ thuộc}]
-python -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[train,report,dev]"
+python -m pytest
+ruff check src tests
 \end{lstlisting}
-Sau cài đặt, có thể chạy \src{python -m pytest} để kiểm tra mã trước khi tạo hiện vật. Nếu PowerShell chặn kích hoạt script theo chính sách máy, có thể gọi trực tiếp tệp \src{python.exe} trong thư mục \src{.venv/Scripts} thay vì thay đổi chính sách toàn hệ thống.
+Nếu PowerShell chặn kích hoạt script theo chính sách máy, có thể gọi trực tiếp tệp \src{python.exe} trong thư mục \src{.venv/Scripts} thay vì thay đổi chính sách toàn hệ thống. Lệnh \src{dvc repro} cần môi trường ảo đã kích hoạt, vì các stage gọi \src{python} từ \src{PATH}.
 
-\section{Tải dữ liệu và huấn luyện}
-\begin{lstlisting}[language={},caption={Chạy pipeline và kiểm tra hiện vật}]
+\section{Chạy toàn bộ pipeline}
+\begin{lstlisting}[language={},caption={Chạy pipeline và đọc kết quả}]
 dvc repro
-python -m predictive_maintenance.report
-Get-Content artifacts/metrics.json
+dvc metrics show
+dvc plots show
+Get-Content reports/evidence.md
+mlflow ui --backend-store-uri sqlite:///mlflow.db
 \end{lstlisting}
-Lệnh \src{dvc repro} chạy hai stage theo phụ thuộc. Bước tải dữ liệu lấy CSV gốc và kiểm tra SHA-256. Bước train sinh ba tệp trong \src{artifacts}. Nếu đã có hiện vật và phụ thuộc không đổi, DVC có thể bỏ qua stage; muốn tái chạy để kiểm tra từ đầu cần dùng lựa chọn phù hợp của DVC và lưu ý rằng nguồn tải phải khả dụng. Khi chạy báo cáo bằng chứng, các lô giám sát ở phần kế tiếp cần được tạo trước nếu muốn kết quả giám sát đầy đủ.
+Lệnh \src{dvc repro} chạy năm stage theo phụ thuộc: tải dữ liệu, gán nhãn, huấn luyện và đăng ký mô hình, tạo và kiểm tra hai lô giám sát, sinh bằng chứng. Nếu phụ thuộc và tham số không đổi, DVC bỏ qua stage; \src{dvc repro --force} chạy lại từ đầu. \src{dvc plots show} tạo trang HTML có ma trận nhầm lẫn test và đường $F_2$ theo ngưỡng. Giao diện MLflow ở \src{http://127.0.0.1:5000} hiển thị ba run, phiên bản mô hình trong mục Models và alias \src{champion}.
 
-\section{Tạo lô giám sát và kiểm tra cảnh báo}
-\begin{lstlisting}[language={},caption={Tạo và so sánh hai lô demo}]
-python -m predictive_maintenance.simulate \
-  --output data/monitoring/normal.csv
-python -m predictive_maintenance.monitor \
-  --current data/monitoring/normal.csv \
-  --output artifacts/monitoring/normal.json
-python -m predictive_maintenance.simulate --drift \
-  --output data/monitoring/drifted.csv
-python -m predictive_maintenance.monitor \
-  --current data/monitoring/drifted.csv \
-  --output artifacts/monitoring/drifted.json
-python -m predictive_maintenance.report
+\section{Thử một thay đổi tham số}
+\begin{lstlisting}[language={},caption={Thí nghiệm với tham số khác bằng DVC}]
+dvc exp run --set-param train.selection_metric=macro_average_precision
+dvc exp show
+dvc params diff
+dvc metrics diff
 \end{lstlisting}
-Các dấu nối dòng trong Listing trên minh họa cách trình bày; trong PowerShell nên chạy mỗi lệnh trên một dòng hoặc dùng ký tự nối dòng PowerShell. Cần đối chiếu \src{status} trong hai tệp JSON: bình thường là \src{ok}, dịch chuyển là \src{alert}. Tệp \src{reports/evidence.md} được tạo lại sau khi đủ hai báo cáo giám sát.
+DVC chỉ chạy lại các stage phụ thuộc tham số đã đổi. Kết quả của mỗi thí nghiệm cũng xuất hiện như các run mới trong MLflow, nên có thể so sánh ở cả hai nơi.
+
+\section{Kiểm tra giám sát với dữ liệu riêng}
+\begin{lstlisting}[language={},caption={Chạy monitor trên một lô CSV hoặc nhật ký API}]
+python -m predictive_maintenance.monitor `
+  --current data/monitoring/drifted.csv `
+  --output artifacts/monitoring/drifted.json
+python -m predictive_maintenance.monitor `
+  --current logs/predictions.jsonl `
+  --output artifacts/monitoring/live.json
+\end{lstlisting}
+Ký tự nối dòng trong Listing trên là của PowerShell. Cần đối chiếu \src{status} trong tệp JSON: lô bình thường là \src{ok}, lô dịch chuyển là \src{alert}. Khi đầu vào là nhật ký API, báo cáo có thêm mục \src{predictions} với tỷ lệ từng trạng thái và tỷ lệ cảnh báo.
 
 \section{Khởi chạy API}
 \begin{lstlisting}[language={},caption={Chạy API trên máy và gọi thử}]
-uvicorn predictive_maintenance.api:app \
-  --host 127.0.0.1 --port 8000
+uvicorn predictive_maintenance.api:app --host 127.0.0.1 --port 8000
 \end{lstlisting}
-Trong PowerShell khác, có thể gọi \src{Invoke-RestMethod} như README. \src{GET http://127.0.0.1:8000/health} trả \src{status: ok} nếu mô hình nạp được. Gửi yêu cầu thiếu \src{torque} hoặc \src{type} ngoài L/M/H sẽ bị xác thực từ chối. Điều này kiểm tra cấu trúc đầu vào, không phải bài kiểm tra độ chính xác mô hình. Tài liệu tương tác của FastAPI ở đường \src{/docs} khi server đang chạy.
+Trong PowerShell khác, có thể gọi \src{Invoke-RestMethod} như README. \src{GET /health} trả \src{status: ok} nếu mô hình nạp được; \src{GET /model-info} cho biết phiên bản mô hình và ngưỡng. Gửi yêu cầu thiếu \src{torque} hoặc \src{type} ngoài L/M/H sẽ bị xác thực từ chối. Tài liệu tương tác của FastAPI ở đường \src{/docs} khi server đang chạy.
 
 \section{Biên dịch bản báo cáo}
 \begin{lstlisting}[language={},caption={Tạo bảng, hình và biên dịch LaTeX}]
-python latex-report/generate_assets.py
-cd latex-report
-latexmk -xelatex -interaction=nonstopmode \
-  -halt-on-error -file-line-error \
-  -outdir=build main.tex
+.\latex-report\build.ps1
 \end{lstlisting}
-Nguồn LaTeX dùng XeLaTeX để hiển thị tiếng Việt với Times New Roman. Script tạo hình kiểm tra dấu băm của CSV và tính nhất quán của hiện vật trước khi ghi các bảng trong \src{generated}. Nếu có thay đổi số liệu, cần chạy lại script trước bước biên dịch. PDF bàn giao nằm ở \src{output/pdf} trong repository; thư mục \src{build} chứa tệp trung gian.
+Script chạy \src{generate_assets.py}, biên dịch hai lượt bằng XeLaTeX để hiển thị tiếng Việt với Times New Roman và sao chép PDF vào \src{output/pdf}. Script tạo hình kiểm tra dấu băm của CSV và tính nhất quán của hiện vật trước khi ghi các bảng trong \src{generated}. Nếu có thay đổi số liệu, cần chạy lại \src{dvc repro} trước.
 
 \chapter{Hợp đồng dữ liệu và API}
 \section{Schema đầu vào dự đoán}
@@ -63,40 +66,54 @@ Nguồn LaTeX dùng XeLaTeX để hiển thị tiếng Việt với Times New Ro
 \src{torque} & số thực $\geq0$ & \src{Torque [Nm]}\\
 \src{tool_wear} & số nguyên $\geq0$ & \src{Tool wear [min]}\\\bottomrule
 \end{longtable}
-API trả một xác suất thực trong đoạn $[0,1]$, một giá trị Boolean về cảnh báo và ngưỡng đọc từ bundle. Không có trường định danh thiết bị hoặc thời điểm, do đó API không lưu chuỗi lịch sử. Muốn dùng trong một hệ thống thực, cần định nghĩa phiên bản schema, đơn vị đo và phạm vi hợp lý theo từng dòng máy, đồng thời gắn định danh yêu cầu để đối chiếu khi có nhãn đến trễ.
+\src{POST /predict/batch} nhận \src{\{"readings": [...]\}} với 1 đến 1.000 đối tượng cùng schema và trả \src{\{"predictions": [...]\}} theo đúng thứ tự.
+
+\section{Schema phản hồi dự đoán}
+\begin{longtable}{p{4.2cm}p{9.8cm}}
+\caption{Các trường trong phản hồi của \src{/predict}}\label{tab:api-response}\\
+\toprule Trường & Ý nghĩa\\\midrule\endfirsthead
+\toprule Trường & Ý nghĩa\\\midrule\endhead
+\src{predicted_state} & Một trong \src{No Failure}, \src{TWF}, \src{HDF}, \src{PWF}, \src{OSF}\\
+\src{state_description} & Mô tả tiếng Anh của trạng thái\\
+\src{state_probabilities} & Xác suất mô hình cho năm trạng thái, tổng bằng 1; không hiệu chuẩn\\
+\src{failure_probability} & $1-P(\text{No Failure})$\\
+\src{alert} & \src{true} khi \src{failure_probability} $\geq$ \src{threshold}\\
+\src{threshold} & Ngưỡng cảnh báo đọc từ bundle\\
+\src{model_version} & Tên và phiên bản mô hình trong MLflow Model Registry\\\bottomrule
+\end{longtable}
+Không có trường định danh thiết bị hoặc thời điểm trong đầu vào, do đó API không lưu chuỗi lịch sử theo máy. Muốn dùng trong một hệ thống thực, cần định nghĩa phiên bản schema, đơn vị đo và phạm vi hợp lý theo từng dòng máy, đồng thời gắn định danh yêu cầu để đối chiếu khi có nhãn đến trễ.
 
 \section{Schema lô giám sát}
-CSV giám sát phải có đủ sáu cột tên như Bảng~\ref{tab:features}. Monitor không cần cột nhãn. Nó chấp nhận cột bổ sung nhưng chỉ chọn sáu trường đã định. Tham chiếu đọc từ \src{artifacts/reference.csv}; dữ liệu mới đọc qua \src{--current}. Tệp tham chiếu phải có \src{Type} hợp lệ và mọi giá trị số hữu hạn. Với lô mới, giá trị không hợp lệ được đếm vào \src{quality_issues}; nếu một cột hoàn toàn không có giá trị số hợp lệ thì thống kê drift của cột đó là \src{null}. Lô dưới 100 dòng bị đánh dấu vấn đề chất lượng. Trạng thái \src{alert} cũng được bật khi có lỗi chất lượng dù không phát hiện drift.
+Lô giám sát là CSV hoặc tệp \src{.jsonl} (nhật ký API) có đủ sáu cột tên như Bảng~\ref{tab:features}. Monitor không cần cột nhãn. Nó chấp nhận cột bổ sung nhưng chỉ chọn sáu trường đã định cho phép so sánh phân phối. Tham chiếu đọc từ \src{artifacts/reference.csv}; dữ liệu mới đọc qua \src{--current}. Tệp tham chiếu phải có \src{Type} hợp lệ và mọi giá trị số hữu hạn. Với lô mới, giá trị không hợp lệ được đếm vào \src{quality_issues}; nếu một cột hoàn toàn không có giá trị số hợp lệ thì thống kê drift của cột đó là \src{null}. Lô dưới \src{monitor.min_rows} (100) dòng bị đánh dấu vấn đề chất lượng. Trạng thái \src{alert} cũng được bật khi có lỗi chất lượng dù không phát hiện drift.
 
 \section{Giải thích các trường trong báo cáo giám sát}
-Tệp JSON có \src{reference_rows}, \src{current_rows}, \src{drift_detected}, \src{drifted_features}, \src{data_quality_alert}, \src{quality_issues}, \src{status} và bản ghi \src{features} cho từng thuộc tính. Với Type, bản ghi chứa khoảng cách TV, ngưỡng và số hàng không hợp lệ. Với biến số, nó chứa thống kê KS, p-value, ngưỡng, trung bình tham chiếu, trung bình lô mới và số hàng không hợp lệ. Cấu trúc này cho phép phân biệt thay đổi phân phối với trục trặc trong dữ liệu nhập.
+Tệp JSON có \src{reference_rows}, \src{current_rows}, \src{drift_detected}, \src{drifted_features}, \src{data_quality_alert}, \src{quality_issues}, \src{status} và bản ghi \src{features} cho từng thuộc tính. Với Type, bản ghi chứa khoảng cách TV, ngưỡng và số hàng không hợp lệ. Với biến số, nó chứa thống kê KS, p-value, ngưỡng, trung bình tham chiếu, trung bình lô mới và số hàng không hợp lệ. Nếu lô có cột \src{predicted_state}, mục \src{predictions} chứa \src{state_share}, \src{alert_rate} và \src{model_versions}. Cấu trúc này cho phép phân biệt thay đổi phân phối, thay đổi phân bố dự đoán và trục trặc trong dữ liệu nhập.
 
 \chapter{Đối chiếu số liệu và giới hạn diễn giải}
 \section{Các phép kiểm tra số học}
-Các tỷ lệ trong báo cáo có thể kiểm tra từ số đếm gốc. Tỷ lệ hỏng toàn bộ là $339/10000=0,0339$. Tỷ lệ theo các tập lần lượt là $217/6400\approx0,0339$, $54/1600=0,03375$ và $68/2000=0,034$. Ma trận test có tổng $1898+34+14+54=2000$. Số dương thực là $14+54=68$, số âm thực là $1898+34=1932$. Số cảnh báo là $34+54=88$. Precision và recall tính từ các số đếm này khớp với metric lưu.
+Các tỷ lệ trong báo cáo có thể kiểm tra từ số đếm gốc. Sau gán nhãn, $9.643+18=9.661$ bản ghi \src{No Failure} và $46+115+91+78=330$ bản ghi hỏng, tổng $9.991=10.000-9$. Trong tệp gốc, 307 bản ghi có đúng một cờ TWF/HDF/PWF/OSF và 23 bản ghi có nhiều cờ, tổng $307+23=330$. Tập test có $1.933+9+23+18+16=1.999$ bản ghi. Tổng đường chéo của ma trận nhầm lẫn test là $1.919+1+21+15+13=1.969$. Trong 66 bản ghi hỏng của test, $51$ được cảnh báo ($50$ đúng chế độ, $1$ sai chế độ) và $15$ bị bỏ sót; cộng $14$ cảnh báo nhầm, tổng số cảnh báo là $65$. Precision và recall cảnh báo tính từ các số đếm này khớp với metric lưu.
 
-\section{Ý nghĩa của average precision}
-Trong scikit-learn, average precision là tổng có trọng số của precision tại các mức thay đổi recall. Nó không bằng precision ở ngưỡng 0,15. Khi báo cáo so sánh AP giữa ba mô hình, nhóm chỉ kết luận về khả năng sắp xếp bản ghi trong phép chia đang dùng. Nếu người vận hành chỉ có năng lực kiểm tra một số ít máy mỗi ngày, cần thêm chỉ số như precision ở top-$k$, tỷ lệ cảnh báo/ngày và chi phí theo lịch sản xuất. Những thông tin này chưa có trong dữ liệu hiện tại.
+\section{Ý nghĩa của macro-F1 và average precision}
+Macro-F1 cho mỗi trạng thái trọng số bằng nhau, nên một lớp chín mẫu như TWF ở test ảnh hưởng tới chỉ số ngang với lớp gần hai nghìn mẫu \src{No Failure}. Đây là chủ đích: chỉ số phản ánh khả năng nhận diện từng chế độ hỏng. Hệ quả là macro-F1 rất nhạy với các lớp nhỏ; TWF đổi từ 1 lên 3 bản ghi đúng sẽ làm macro-F1 thay đổi đáng kể. Average precision trong scikit-learn là tổng có trọng số của precision tại các mức thay đổi recall; nó không bằng precision ở ngưỡng 0,87. Nếu người vận hành chỉ có năng lực kiểm tra một số ít máy mỗi ngày, cần thêm chỉ số như precision ở top-$k$, tỷ lệ cảnh báo/ngày và chi phí theo lịch sản xuất.
 
 \section{Các nguồn sai lệch cần chú ý}
-Nguồn sai lệch thứ nhất là dữ liệu tổng hợp: cấu trúc quan hệ có thể đơn giản hơn thực tế. Nguồn thứ hai là chia ngẫu nhiên trên bản ghi thay vì chia theo máy hoặc thời gian; kết quả không đại diện cho máy mới hay tương lai. Nguồn thứ ba là lựa chọn cấu hình mô hình hạn chế; điểm XGBoost là điểm của một cấu hình cụ thể. Nguồn thứ tư là tối ưu ngưỡng theo một validation có 54 trường hợp hỏng; ngưỡng có thể dao động khi đổi mẫu. Nguồn thứ năm là monitor được thử với dịch chuyển lớn, có chủ đích; nó chưa được đo tỷ lệ báo giả qua nhiều lô bình thường.
+Nguồn sai lệch thứ nhất là dữ liệu tổng hợp: các chế độ hỏng được sinh bởi quy tắc đơn giản hơn thực tế. Nguồn thứ hai là quy tắc gán nhãn: thứ tự ưu tiên và cách xử lý RNF là lựa chọn của nhóm. Nguồn thứ ba là chia ngẫu nhiên trên bản ghi thay vì chia theo máy hoặc thời gian. Nguồn thứ tư là lựa chọn cấu hình mô hình hạn chế; điểm XGBoost là điểm của một cấu hình cụ thể. Nguồn thứ năm là tối ưu ngưỡng theo một validation chỉ có 53 bản ghi hỏng, trong đó 7 TWF. Nguồn thứ sáu là monitor được thử với dịch chuyển lớn, có chủ đích; nó chưa được đo tỷ lệ báo giả qua nhiều lô bình thường.
 
 \section{Tiêu chí chuyển sang thử nghiệm thực tế}
-Trước khi thử trên thiết bị thật, cần xác định câu hỏi vận hành: cảnh báo trước bao nhiêu giờ hoặc chu kỳ, ai nhận cảnh báo, hành động kiểm tra nào được thực hiện và chi phí của mỗi hành động. Sau đó cần thu thập dữ liệu có dấu thời gian, dữ liệu sự cố đã xác nhận và thông tin thiết bị. Mô hình phải được đánh giá trên giai đoạn sau thời điểm huấn luyện, tốt hơn nữa trên thiết bị không xuất hiện trong train. Trong thử nghiệm bóng, hệ thống có thể ghi dự đoán mà chưa chi phối hành động, để đo tỷ lệ cảnh báo và chất lượng khi nhãn đến. Chỉ sau các bước này mới có cơ sở quyết định triển khai có tác động đến sản xuất.
+Trước khi thử trên thiết bị thật, cần xác định câu hỏi vận hành: cảnh báo trước bao nhiêu giờ hoặc chu kỳ, ai nhận cảnh báo, hành động kiểm tra nào ứng với từng chế độ hỏng và chi phí của mỗi hành động. Sau đó cần thu thập dữ liệu có dấu thời gian, sự cố đã xác nhận kèm chế độ hỏng và thông tin thiết bị. Mô hình phải được đánh giá trên giai đoạn sau thời điểm huấn luyện, tốt hơn nữa trên thiết bị không xuất hiện trong train. Trong thử nghiệm bóng, hệ thống ghi dự đoán vào nhật ký mà chưa chi phối hành động, để đo tỷ lệ cảnh báo và chất lượng theo từng chế độ khi nhãn đến. Chỉ sau các bước này mới có cơ sở quyết định triển khai có tác động đến sản xuất.
 
 \chapter{Quy trình kiểm tra một cảnh báo vận hành}
 \section{Khi API không nạp được mô hình}
-Nếu \src{/health} trả 503, trước tiên kiểm tra tệp \src{artifacts/model.joblib} có tồn tại tại đường dẫn được cấu hình bởi \src{MODEL_PATH} hay không. Trong container, kiểm tra volume \src{artifacts} đã được gắn đúng vào \src{/app/artifacts} ở chế độ đọc. Tiếp theo kiểm tra phiên bản các thư viện dùng để tạo và nạp bundle; một hiện vật joblib tạo ở môi trường khác có thể không tương thích. Chỉ khi mô hình nạp được mới thực hiện thử \src{/predict} bằng một bản ghi có giá trị hợp lệ. Không nên thay thế lỗi 503 bằng một xác suất mặc định, vì như vậy người nhận API không biết dự đoán đã không được tính.
+Nếu \src{/health} trả 503, trước tiên đọc thông điệp lỗi: tệp \src{model.joblib} không tồn tại tại đường dẫn \src{MODEL_PATH}, hoặc bundle có danh sách trạng thái khác hợp đồng API. Trong container, kiểm tra volume \src{artifacts} đã được gắn đúng vào \src{/app/artifacts} ở chế độ đọc. Tiếp theo kiểm tra phiên bản các thư viện dùng để tạo và nạp bundle; một hiện vật joblib tạo ở môi trường khác có thể không tương thích. Chỉ khi mô hình nạp được mới thực hiện thử \src{/predict} bằng một bản ghi có giá trị hợp lệ. Không nên thay thế lỗi 503 bằng một dự đoán mặc định, vì như vậy người nhận API không biết dự đoán đã không được tính.
 
-Sau khi sửa vấn đề nạp mô hình, cần ghi phiên bản mã, hash hiện vật và thời điểm khởi động lại. Bản mẫu hiện chỉ thực hiện kiểm tra nạp tệp; một quy trình vận hành thật nên có bài kiểm tra dự đoán chuẩn với đầu vào và đầu ra kỳ vọng trong sai số cho phép. Kiểm tra này giúp phát hiện trường hợp mô hình nạp được nhưng schema hoặc phiên bản tiền xử lý không trùng với môi trường huấn luyện.
+Sau khi sửa vấn đề nạp mô hình, đối chiếu \src{/model-info} với phiên bản \src{champion} trong MLflow Registry và ghi thời điểm khởi động lại. Một quy trình vận hành thật nên có bài kiểm tra dự đoán chuẩn với đầu vào và đầu ra kỳ vọng, ví dụ một bản ghi nằm rõ trong vùng HDF phải được gọi là HDF. Kiểm tra này giúp phát hiện trường hợp mô hình nạp được nhưng schema hoặc phiên bản tiền xử lý không trùng với môi trường huấn luyện.
 
 \section{Khi monitor trả trạng thái alert}
-Trước tiên đọc \src{data_quality_alert} và \src{quality_issues}. Nếu có giá trị thiếu, không hữu hạn, \src{Type} lạ hoặc lô dưới 100 dòng, cần kiểm tra nguồn dữ liệu trước khi diễn giải thống kê drift. Các thống kê được tính sau khi loại giá trị số không hợp lệ; một lô có nhiều giá trị lỗi có thể cho kết quả phân phối không đại diện. Sau đó đọc \src{drifted_features} và chi tiết từng thuộc tính để xác định thay đổi nằm ở tần suất danh mục hay phân phối biến số.
+Trước tiên đọc \src{data_quality_alert} và \src{quality_issues}. Nếu có giá trị thiếu, không hữu hạn, \src{Type} lạ hoặc lô quá ít dòng, cần kiểm tra nguồn dữ liệu trước khi diễn giải thống kê drift. Sau đó đọc \src{drifted_features} và chi tiết từng thuộc tính để xác định thay đổi nằm ở tần suất danh mục hay phân phối biến số. Nếu lô là nhật ký API, đọc thêm \src{predictions}: tỷ lệ cảnh báo hoặc tỷ lệ một chế độ hỏng tăng mạnh là tín hiệu cần ưu tiên kiểm tra.
 
-Với cảnh báo Type, so sánh tỷ lệ L/M/H của lô mới và tập train để xem nguồn sản phẩm có thay đổi thật hay do lỗi ánh xạ mã. Với cảnh báo nhiệt độ hoặc mô-men, kiểm tra đơn vị đo, cấu hình cảm biến và điều kiện vận hành trước khi kết luận máy có vấn đề. Ví dụ, cộng nhầm độ C vào dữ liệu đã ghi bằng K sẽ tạo thay đổi lớn mà không phản ánh hiện tượng vật lý mới. Nếu dữ liệu hợp lệ, có thể tăng tần suất lấy mẫu nhãn và kiểm tra đầu ra mô hình trên các ca được chuyên gia xác nhận.
+Với cảnh báo Type, so sánh tỷ lệ L/M/H của lô mới và tập train để xem nguồn sản phẩm có thay đổi thật hay do lỗi ánh xạ mã. Với cảnh báo nhiệt độ hoặc mô-men, kiểm tra đơn vị đo, cấu hình cảm biến và điều kiện vận hành trước khi kết luận máy có vấn đề. Ví dụ, ghi nhầm độ C vào dữ liệu theo K sẽ tạo thay đổi lớn và có thể làm mô hình báo HDF hàng loạt mà không phản ánh hiện tượng vật lý mới. Nếu dữ liệu hợp lệ, có thể tăng tần suất lấy mẫu nhãn và kiểm tra đầu ra mô hình trên các ca được chuyên gia xác nhận.
 
 \section{Quyết định sau khi xác minh cảnh báo}
-Một cảnh báo đầu vào không đủ để đổi mô hình. Nếu chỉ thay đổi cơ cấu sản phẩm nhưng chất lượng dự đoán vẫn đạt yêu cầu, có thể tiếp tục theo dõi. Nếu precision hoặc recall đo từ nhãn thật giảm, cần kiểm tra xem lỗi đến từ dữ liệu thu thập, thay đổi quy trình hay quan hệ giữa cảm biến và sự cố. Khi có mô hình ứng viên mới, đánh giá nó trên một tập thời gian gần đây không dùng để huấn luyện, so sánh chi phí cảnh báo và thử nghiệm bóng. Việc phát hành phải lưu được phiên bản cũ và có cách quay lại nếu tỷ lệ lỗi tăng.
+Một cảnh báo đầu vào không đủ để đổi mô hình. Nếu chỉ thay đổi cơ cấu sản phẩm nhưng chất lượng dự đoán vẫn đạt yêu cầu, có thể tiếp tục theo dõi. Nếu precision hoặc recall theo chế độ hỏng đo từ nhãn thật giảm, cần kiểm tra xem lỗi đến từ dữ liệu thu thập, thay đổi quy trình hay quan hệ giữa cảm biến và sự cố. Khi có mô hình ứng viên mới, đánh giá nó trên một tập thời gian gần đây không dùng để huấn luyện, so sánh với phiên bản \src{champion} và thử nghiệm bóng. Registry lưu mọi phiên bản cũ, nên quay lại chỉ cần chuyển alias về phiên bản trước.
 
 Bản mẫu chưa tự động hóa các quyết định này. Tệp JSON của monitor là một tín hiệu đầu vào cho người phụ trách, không phải mệnh lệnh huấn luyện lại. Quy trình thủ công có ghi nhận bằng chứng là lựa chọn phù hợp khi dữ liệu nhãn và mục tiêu vận hành chưa đủ rõ để đặt các ngưỡng tự động đáng tin.
-

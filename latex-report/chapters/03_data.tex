@@ -1,9 +1,9 @@
-\chapter{Bộ dữ liệu và khảo sát dữ liệu}
+\chapter{Bộ dữ liệu và nhãn trạng thái hỏng}\label{chap:data}
 \section{Nguồn gốc và khả năng sử dụng}
-Bộ \dataset{} do Stephan Matzka công bố trên UCI Machine Learning Repository với DOI \url{10.24432/C5HS5C}, giấy phép CC BY 4.0 \cite{uci2020,matzka2020}. Tác giả xây dựng dữ liệu tổng hợp nhằm phản ánh một số tình huống bảo trì dự đoán. Đây là thuận lợi cho bài tập có thể chia sẻ công khai, đồng thời phải được nêu rõ khi diễn giải kết quả. Tệp CSV mà pipeline sử dụng có SHA-256 \src{dc6630cd9b1f0f853922fad78a1b6436570d3f1ec863f1dd5c4340ac56bc8a8e}. Hàm tải của dự án xác thực nguồn trước khi sử dụng, giúp phát hiện nếu nội dung tệp thay đổi ngoài dự kiến.
+Bộ \dataset{} do Stephan Matzka công bố trên UCI Machine Learning Repository với DOI \url{10.24432/C5HS5C}, giấy phép CC BY 4.0 \cite{uci2020,matzka2020}. Tác giả xây dựng dữ liệu tổng hợp nhằm phản ánh một số tình huống bảo trì dự đoán. Đây là thuận lợi cho bài tập có thể chia sẻ công khai, đồng thời phải được nêu rõ khi diễn giải kết quả. Tệp CSV mà pipeline sử dụng có SHA-256 \src{dc6630cd9b1f0f853922fad78a1b6436570d3f1ec863f1dd5c4340ac56bc8a8e}. Bước tải dữ liệu chạy luôn bộ kiểm tra schema và cờ nhị phân trước khi ghi tệp, giúp phát hiện nếu nội dung nguồn thay đổi ngoài dự kiến.
 
 \section{Cấu trúc trường dữ liệu}
-Tệp thực tế có 14 cột. \src{UDI} là số định danh dòng và \src{Product ID} là mã sản phẩm. \src{Type} nhận một trong ba giá trị L, M, H. Năm phép đo gồm nhiệt độ không khí, nhiệt độ quá trình, tốc độ quay, mô-men xoắn và thời gian hao mòn dụng cụ. \src{Machine failure} là nhãn tổng thể. Năm cột TWF, HDF, PWF, OSF và RNF mô tả chế độ hỏng. Tên \src{UDI} được ghi theo chính tệp CSV tải về; trang giới thiệu bộ dữ liệu dùng cách đặt tên có thể khác. Báo cáo ưu tiên schema của hiện vật thực nghiệm.
+Tệp thực tế có 14 cột. \src{UDI} là số định danh dòng và \src{Product ID} là mã sản phẩm. \src{Type} nhận một trong ba giá trị L, M, H. Năm phép đo gồm nhiệt độ không khí, nhiệt độ quá trình, tốc độ quay, mô-men xoắn và thời gian hao mòn dụng cụ. \src{Machine failure} là nhãn tổng. Năm cột TWF, HDF, PWF, OSF và RNF là các cờ chế độ hỏng. Tên \src{UDI} được ghi theo chính tệp CSV tải về; trang giới thiệu bộ dữ liệu dùng cách đặt tên có thể khác. Báo cáo ưu tiên schema của hiện vật thực nghiệm.
 
 \begin{table}[H]\centering\caption{Các trường được đưa vào mô hình}\label{tab:features}
 \begin{tabularx}{\textwidth}{p{4.8cm}p{2.5cm}X}\toprule
@@ -16,37 +16,72 @@ Torque [Nm] & Số thực & Mô-men xoắn; chuẩn hóa trên train\\
 Tool wear [min] & Số nguyên & Thời gian hao mòn; chuẩn hóa trên train\\\bottomrule
 \end{tabularx}
 \end{table}
-Việc loại trừ các cột nguyên nhân hỏng là quyết định thiết kế quan trọng hơn việc thử thêm thuật toán. Chúng là các chỉ báo lỗi đã xác định, không phải thông số cảm biến độc lập trước quyết định. Nếu dùng chúng để dự báo \src{Machine failure}, bài toán huấn luyện sẽ khác hợp đồng API có sáu trường. Danh sách cho phép trong \src{features.py} khiến mã dừng ngay khi thiếu trường bắt buộc, nhãn không nhị phân hoặc loại sản phẩm không hợp lệ.
+
+\begin{table}[H]\centering\caption{Thống kê mô tả năm biến số trên dữ liệu đã gán nhãn}\label{tab:data}
+\begin{tabular}{lrrrr}\toprule Biến & Trung bình & Độ lệch chuẩn & Nhỏ nhất & Lớn nhất\\\midrule
+\input{generated/data_rows.tex}
+\end{tabular}\end{table}
+
+\section{Các chế độ hỏng trong bộ dữ liệu}
+Theo mô tả của tác giả bộ dữ liệu, mỗi chế độ hỏng được sinh bởi một cơ chế riêng \cite{uci2020}. \emph{TWF} (tool wear failure): dụng cụ bị thay hoặc hỏng tại một thời điểm hao mòn chọn ngẫu nhiên trong khoảng 200--240 phút. \emph{HDF} (heat dissipation failure): tản nhiệt gây hỏng khi chênh lệch giữa nhiệt độ quá trình và nhiệt độ không khí dưới 8,6 K đồng thời tốc độ quay dưới 1.380 vòng/phút. \emph{PWF} (power failure): công suất, tích của mô-men xoắn và tốc độ góc, nằm dưới 3.500 W hoặc trên 9.000 W. \emph{OSF} (overstrain failure): tích hao mòn và mô-men xoắn vượt 11.000 phút$\cdot$Nm với sản phẩm L (12.000 với M, 13.000 với H). \emph{RNF} (random failure): mỗi quá trình có xác suất hỏng 0,1\% bất kể thông số vận hành.
+
+Hệ quả quan trọng cho mô hình hóa là bốn chế độ đầu phụ thuộc vào sáu thuộc tính đầu vào, nên về nguyên tắc có thể học được; HDF, PWF và OSF được quyết định bởi ngưỡng trên các tổ hợp biến, còn TWF có thành phần ngẫu nhiên trong một khoảng hao mòn hẹp. RNF thì độc lập với đầu vào, không mô hình nào phân biệt được nó với trạng thái bình thường. Đây là cơ sở cho quy tắc gán nhãn ở mục sau.
+
+\begin{table}[H]\centering\caption{Số bản ghi có cờ bằng 1 trong tệp gốc; các cờ có thể chồng lấn}\label{tab:modes}
+\begin{tabular}{lr}\toprule Cờ & Số bản ghi\\\midrule
+\input{generated/mode_rows.tex}
+\end{tabular}\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=.8\textwidth]{failure_modes.png}\caption{Số bản ghi có từng cờ chế độ hỏng trong tệp UCI gốc; một bản ghi có thể mang nhiều cờ.}\label{fig:modes}\end{figure}
+
+\section{Quy tắc gán nhãn trạng thái}
+Các cờ trong tệp gốc không tạo sẵn một nhãn đa lớp sạch. Khảo sát tệp CSV cho thấy ba tình huống cần quyết định: 23 bản ghi mang từ hai cờ TWF/HDF/PWF/OSF trở lên; 18 bản ghi chỉ mang cờ RNF nhưng \src{Machine failure} lại bằng 0; và 9 bản ghi có \src{Machine failure} bằng 1 nhưng không mang cờ nào. Nhóm định nghĩa tập trạng thái $\mathcal{S}=\{\text{No Failure},\text{TWF},\text{HDF},\text{PWF},\text{OSF}\}$ và quy tắc sau, được cài trong \src{features.assign_failure_states} và kiểm thử bằng các bản ghi mẫu cho từng nhánh:
+
+\begin{enumerate}
+\item Bản ghi không có cờ nào và \src{Machine failure} bằng 0 nhận trạng thái \src{No Failure}.
+\item Bản ghi có một hoặc nhiều cờ TWF/HDF/PWF/OSF nhận chế độ đứng đầu theo thứ tự ưu tiên TWF $>$ HDF $>$ PWF $>$ OSF. OSF được đặt cuối vì nó xuất hiện trong hầu hết tổ hợp chồng lấn (PWF+OSF, HDF+OSF, TWF+OSF) và là hệ quả chung của mô-men lớn, trong khi chế độ còn lại cho biết nguyên nhân cụ thể hơn; TWF được đặt đầu vì là lớp hiếm nhất và mỗi mẫu của nó đều quý cho huấn luyện.
+\item Bản ghi chỉ có cờ RNF nhận trạng thái \src{No Failure}. RNF độc lập với đầu vào theo thiết kế, và chính bộ dữ liệu ghi \src{Machine failure} bằng 0 cho các bản ghi này. Giữ RNF như một lớp riêng sẽ tạo một lớp không thể học, chỉ làm nhiễu chỉ số macro.
+\item Bản ghi có \src{Machine failure} bằng 1 nhưng không có cờ nào bị loại khỏi dữ liệu, vì không thể gọi tên trạng thái của chúng. Danh sách UDI bị loại được ghi trong \src{artifacts/label_summary.json} và trong bằng chứng báo cáo.
+\end{enumerate}
+
+\begin{table}[H]\centering\caption{Số bản ghi theo từng nhánh của quy tắc gán nhãn}\label{tab:label-rules}
+\begin{tabularx}{\textwidth}{Xp{4.2cm}r}\toprule Tình huống trong dữ liệu gốc & Trạng thái gán & Số bản ghi\\\midrule
+\input{generated/label_rows.tex}
+\end{tabularx}\end{table}
+
+Thứ tự ưu tiên là một quyết định mô hình hóa, không phải sự thật của dữ liệu. Nó chỉ ảnh hưởng 23 bản ghi (0,23\%), nên tác động lên chỉ số tổng thể nhỏ, nhưng được ghi rõ để người khác có thể thay đổi và đo lại. Một cách tiếp cận khác là phân loại đa nhãn, trong đó mỗi chế độ là một đầu ra nhị phân riêng; nhóm chọn phân loại đa lớp vì đầu ra một trạng thái dễ dùng cho người vận hành và cho hợp đồng API. Bước gán nhãn là stage \src{prepare} riêng trong DVC, nên thay đổi quy tắc sẽ tự động làm lỗi thời bước huấn luyện và các bước sau.
 
 \section{Quy mô, cân bằng lớp và giá trị thiếu}
-Tập có 10.000 dòng, không có giá trị thiếu trong 14 cột. Có 9.661 bản ghi không hỏng và 339 bản ghi hỏng, tương ứng tỷ lệ dương 3,39\%. Hình~\ref{fig:class} cho thấy chênh lệch đáng kể giữa hai lớp. Một số đo chỉ dựa trên số dự đoán đúng sẽ bị lớp đông chi phối, vì vậy báo cáo ưu tiên AP và các chỉ số từ ma trận nhầm lẫn.
+Tệp gốc có 10.000 dòng, không có giá trị thiếu trong 14 cột. Sau khi gán nhãn còn 9.991 bản ghi. Bảng~\ref{tab:states} và Hình~\ref{fig:class} cho thấy mức mất cân bằng rất lớn: lớp \src{No Failure} chiếm 96,70\%, trong khi TWF chỉ có 46 bản ghi. Tổng số bản ghi hỏng là 330, tương ứng 3,30\%. Một số đo chỉ dựa trên số dự đoán đúng sẽ bị lớp đông chi phối, vì vậy báo cáo ưu tiên macro-F1, các chỉ số theo từng lớp và ma trận nhầm lẫn.
 
-\begin{figure}[H]\centering\includegraphics[width=.78\textwidth]{class_balance.png}\caption{Phân bố nhãn trong dữ liệu gốc. Nguồn: tính từ CSV đã xác thực SHA-256.}\label{fig:class}\end{figure}
+\begin{table}[H]\centering\caption{Phân bố trạng thái sau khi gán nhãn}\label{tab:states}
+\begin{tabular}{llrr}\toprule Trạng thái & Ý nghĩa & Số bản ghi & Tỷ lệ\\\midrule
+\input{generated/state_rows.tex}
+\end{tabular}\end{table}
 
-\begin{table}[H]\centering\caption{Số lượng và tỷ lệ hỏng theo loại sản phẩm}\label{tab:type}
-\begin{tabular}{lrrr}\toprule Loại & Số bản ghi & Số hỏng & Tỷ lệ hỏng\\\midrule
+\begin{figure}[H]\centering\includegraphics[width=.8\textwidth]{class_balance.png}\caption{Phân bố trạng thái sau khi gán nhãn, trục tung theo thang log. Nguồn: tính từ CSV đã xác thực SHA-256.}\label{fig:class}\end{figure}
+
+\begin{table}[H]\centering\caption{Số bản ghi theo trạng thái và loại sản phẩm}\label{tab:type}
+\begin{tabular}{lrrrrrr}\toprule Loại & Số bản ghi & TWF & HDF & PWF & OSF & Tỷ lệ hỏng\\\midrule
 \input{generated/type_rows.tex}
 \end{tabular}\end{table}
-Ba loại sản phẩm không có cùng số quan sát: L có 6.000, M có 2.997 và H có 1.003. Tỷ lệ lỗi theo nhóm trong Bảng~\ref{tab:type} là mô tả của dữ liệu, không chứng minh rằng một loại sản phẩm gây hỏng. Muốn kết luận nhân quả cần hiểu cơ chế sinh dữ liệu và kiểm soát các biến khác. Trong phục vụ mô hình, giá trị \src{Type} ngoài L/M/H bị API từ chối; bộ mã hóa vẫn cấu hình \src{handle_unknown="ignore"} để pipeline có hành vi xác định nếu được dùng trong ngữ cảnh khác.
+Ba loại sản phẩm không có cùng số quan sát: L chiếm gần 60\%, M khoảng 30\% và H khoảng 10\%. Bảng~\ref{tab:type} cho thấy OSF tập trung gần như hoàn toàn ở loại L (73 trên 78 bản ghi), phù hợp với ngưỡng quá tải thấp nhất của loại L trong cơ chế sinh dữ liệu. Tỷ lệ theo nhóm là mô tả của dữ liệu, không chứng minh rằng một loại sản phẩm gây hỏng. Trong phục vụ mô hình, giá trị \src{Type} ngoài L/M/H bị API từ chối; bộ mã hóa vẫn cấu hình \src{handle_unknown="ignore"} để pipeline có hành vi xác định nếu được dùng trong ngữ cảnh khác.
 
-\begin{figure}[H]\centering\includegraphics[width=.98\textwidth]{type_failure_rate.png}\caption{Quy mô và tỷ lệ bản ghi hỏng theo loại sản phẩm.}\label{fig:type}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.82\textwidth]{type_failure_rate.png}\caption{Tỷ lệ bản ghi thuộc từng chế độ hỏng theo loại sản phẩm.}\label{fig:type}\end{figure}
 
-\section{Phân phối cảm biến và chế độ hỏng}
-Hình~\ref{fig:sensors} đặt cạnh phân phối của năm biến số theo nhãn. Các biểu đồ giúp nhìn vùng giá trị chồng lấn và những khác biệt dễ thấy; chúng không thể hiện quan hệ có điều kiện giữa các biến. Từ tệp dữ liệu, trung bình mô-men xoắn của nhóm hỏng là 50,17 Nm so với 39,63 Nm của nhóm không hỏng; hao mòn trung bình lần lượt là 143,78 và 106,69 phút. Nhiệt độ không khí trung bình là 300,89 K ở nhóm hỏng và 299,97 K ở nhóm bình thường. Những con số này mô tả tương quan biên và không xác định một quy tắc chẩn đoán đơn lẻ.
+\section{Phân phối cảm biến theo trạng thái}
+Hình~\ref{fig:sensors} đặt cạnh phân phối của năm biến số theo trạng thái. Các khác biệt khớp với cơ chế sinh dữ liệu đã mô tả. Bản ghi HDF có nhiệt độ không khí trung bình 302,6 K so với 300,0 K của nhóm không hỏng, chênh lệch nhiệt độ quá trình--không khí trung bình chỉ 8,2 K (nhóm không hỏng là 10,0 K) và tốc độ quay trung bình 1.337 vòng/phút. Bản ghi OSF có mô-men trung bình 56,9 Nm và hao mòn 208 phút, tích hai biến trung bình khoảng 11.800 phút$\cdot$Nm. Bản ghi PWF có tốc độ quay trung bình cao nhất (1.783 vòng/phút) do gồm cả hai đầu của miền công suất. Bản ghi TWF có hao mòn trung bình 216 phút nhưng mô-men và nhiệt độ gần như nhóm bình thường.
 
-\begin{figure}[H]\centering\includegraphics[width=.98\textwidth]{sensor_distributions.png}\caption{Phân phối các phép đo theo nhãn, dùng để khảo sát trước mô hình hóa.}\label{fig:sensors}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.98\textwidth]{sensor_distributions.png}\caption{Phân phối các phép đo theo trạng thái hỏng (hộp: khoảng tứ phân vị), dùng để khảo sát trước mô hình hóa.}\label{fig:sensors}\end{figure}
 
-Các cột chế độ hỏng có số dương lần lượt là TWF 46, HDF 115, PWF 95, OSF 98 và RNF 19. Tổng các số này không nhất thiết bằng 339 do một bản ghi có thể thuộc nhiều chế độ. Chúng chỉ được dùng để mô tả bộ dữ liệu; mô hình không nhận chúng làm đầu vào. Việc giữ ranh giới này cũng làm cho đánh giá ngoại tuyến nhất quán với sáu trường mà API nhận.
-
-\begin{figure}[H]\centering\includegraphics[width=.82\textwidth]{failure_modes.png}\caption{Số bản ghi dương theo từng cột chế độ hỏng; các nhóm có thể chồng lấn.}\label{fig:modes}\end{figure}
+Điểm cuối có ý nghĩa thực tế: rất nhiều bản ghi bình thường cũng có hao mòn trong khoảng 200--240 phút, và việc dụng cụ hỏng hay chưa tại một thời điểm trong khoảng đó là ngẫu nhiên. Vì thế TWF dự kiến là lớp khó nhất; một mô hình chỉ thấy sáu thuộc tính tại một thời điểm có thể nhận ra ``vùng nguy cơ'' nhưng không thể biết chắc bản ghi nào sẽ hỏng. Những con số trên mô tả tương quan biên và không xác định một quy tắc chẩn đoán đơn lẻ.
 
 \section{Thiết kế phép chia tập}
-Đầu tiên nhóm tách 20\% bản ghi làm test, có phân tầng theo nhãn. Sau đó lấy 20\% của phần 80\% còn lại làm validation. Kết quả là tỷ lệ 64/16/20, seed 42. Bảng~\ref{tab:split} cho thấy tỷ lệ hỏng được duy trì gần như nhau. Test được giữ riêng cho đến khi chọn xong mô hình và ngưỡng.
+Đầu tiên nhóm tách 20\% bản ghi làm test, có phân tầng theo trạng thái. Sau đó lấy 20\% của phần 80\% còn lại làm validation. Kết quả là tỷ lệ 64/16/20 với seed 42; cả tỷ lệ và seed đọc từ \src{params.yaml}. Bảng~\ref{tab:split} cho thấy mỗi trạng thái đều có mặt ở cả ba tập với tỷ lệ gần như nhau. Tuy vậy, validation chỉ có 7 bản ghi TWF và test chỉ có 9, nên chỉ số của lớp này dao động mạnh khi một vài bản ghi thay đổi kết quả. Test được giữ riêng cho đến khi chọn xong mô hình và ngưỡng.
 
-\begin{table}[H]\centering\caption{Phân chia dữ liệu dùng trong thực nghiệm}\label{tab:split}
-\begin{tabular}{lrrr}\toprule Tập & Số bản ghi & Số hỏng & Tỷ lệ hỏng\\\midrule
+\begin{table}[H]\centering\caption{Phân chia dữ liệu theo trạng thái}\label{tab:split}
+\begin{tabular}{lrrrrrr}\toprule Tập & Tổng & No Failure & TWF & HDF & PWF & OSF\\\midrule
 \input{generated/split_rows.tex}
 \end{tabular}\end{table}
 
 Không có khóa thiết bị lặp lại để thực hiện chia theo máy, và không có chuỗi thời gian để chia theo mốc. Do đó đánh giá này là nội bộ trên tập tĩnh. Nếu có dữ liệu thực tế, thiết kế phù hợp hơn sẽ tách theo thiết bị hoặc theo thời gian triển khai, tránh để những trạng thái rất gần nhau của một máy xuất hiện cả ở train và test. Cần xác định rõ ``thời điểm dự báo'' và khoảng thời gian trước hỏng trước khi gọi kết quả là cảnh báo sớm.
-

@@ -1,60 +1,89 @@
 \chapter{Hiện thực quy trình MLOps}
 \section{Cấu trúc repository và môi trường}
-Repository công khai của nhóm ở \url{https://github.com/kienluongzero-hue/MLops}. Mã chính nằm trong package \src{src/predictive_maintenance}; \src{tests} chứa kiểm thử; \src{reports} lưu bằng chứng và hình; \src{latex-report} chứa nguồn báo cáo. \src{pyproject.toml} khai báo phần phụ thuộc cơ bản, phần thêm cho huấn luyện, báo cáo và phát triển. Trong lần chạy được báo cáo, môi trường có Python 3.13.12, scikit-learn 1.9.1, XGBoost 3.4.1 và MLflow 3.18.0. Những phiên bản này ghi nhận trạng thái thực nghiệm, không có nghĩa mọi bản vá tương lai đều tái tạo bit-for-bit cùng kết quả.
+Repository công khai của nhóm ở \url{https://github.com/kienluongzero-hue/MLops}. Mã chính nằm trong package \src{src/predictive_maintenance}; \src{tests} chứa kiểm thử; \src{reports} lưu bằng chứng và hình; \src{latex-report} chứa nguồn báo cáo. \src{pyproject.toml} khai báo phần phụ thuộc cơ bản, phần thêm cho huấn luyện, báo cáo và phát triển, cùng cấu hình pytest và ruff. Trong lần chạy được báo cáo, môi trường có Python 3.12.10, scikit-learn 1.9.1, XGBoost 3.4.1, MLflow 3.18.0 và DVC 3.67. Những phiên bản này ghi nhận trạng thái thực nghiệm, không có nghĩa mọi bản vá tương lai đều tái tạo bit-for-bit cùng kết quả.
 
-\section{DVC: mô tả quan hệ giữa các bước}
-\src{dvc.yaml} có hai stage. \src{download} gọi mô-đun tải CSV và xuất \src{data/raw/ai4i2020.csv}. \src{train} phụ thuộc CSV, mã huấn luyện, mã đặc trưng, mã chia tập và \src{pyproject.toml}; nó xuất mô hình, metric và tập tham chiếu. DVC dùng trạng thái phụ thuộc và khóa trong \src{dvc.lock} để biết khi nào cần chạy lại \cite{dvc}. Ví dụ, đổi định nghĩa tiền xử lý làm stage train lỗi thời, nhưng không buộc tải lại dữ liệu nếu CSV và bước download không đổi.
+\section{Tham số tập trung trong params.yaml}
+Mọi giá trị có thể thay đổi giữa các thí nghiệm được gom vào \src{params.yaml}: seed, tỷ lệ chia tập, tiêu chí chọn mô hình, $\beta$ và lưới ngưỡng cảnh báo, siêu tham số của ba mô hình, tên experiment và mô hình trong MLflow, các ngưỡng giám sát. Mã Python đọc tệp qua \src{config.load_params}; kiểm thử truyền bộ tham số riêng để chạy nhanh. Tách tham số khỏi mã giúp DVC biết chính xác stage nào bị ảnh hưởng khi một tham số đổi.
 
-\begin{lstlisting}[language={},caption={Hai stage chính trong cấu hình DVC},label={lst:dvc}]
-stages:
-  download:
-    cmd: python -m predictive_maintenance.data
-    outs: [data/raw/ai4i2020.csv]
-  train:
-    cmd: python -m predictive_maintenance.train
-    deps: [data/raw/ai4i2020.csv,
-           src/predictive_maintenance/train.py,
-           src/predictive_maintenance/features.py,
-           src/predictive_maintenance/splits.py,
-           pyproject.toml]
-    outs: [artifacts/model.joblib, artifacts/metrics.json,
-           artifacts/reference.csv]
+\begin{lstlisting}[language={},caption={Trích \src{params.yaml}},label={lst:params}]
+seed: 42
+split: {test_size: 0.2, validation_size: 0.2}
+train:
+  selection_metric: macro_f1
+  alert_beta: 2
+  threshold_grid: {start: 0.05, stop: 0.95, num: 91}
+  models:
+    xgboost: {n_estimators: 300, max_depth: 4,
+              learning_rate: 0.05, subsample: 0.9,
+              colsample_bytree: 0.9}
+    ...
+mlflow:
+  registered_model: predictive-maintenance-failure-state
+  alias: champion
+monitor: {rows: 500, min_rows: 100, ks_threshold: 0.20,
+          p_value_threshold: 0.01, tv_threshold: 0.10}
 \end{lstlisting}
-Listing~\ref{lst:dvc} rút gọn cấu hình để thể hiện phụ thuộc, không phải bản thay thế cho tệp trong repository. Hiện dự án chưa có DVC remote. Người clone repository phải chạy stage download từ nguồn UCI và train trên máy mình; họ không thể \src{dvc pull} mô hình từ một kho hiện vật nhóm. SHA-256 của dữ liệu gốc hỗ trợ phát hiện sai khác nếu URL nguồn trả nội dung khác.
 
-\section{MLflow: dấu vết thí nghiệm}
-Trước khi chạy các ứng viên, chương trình đặt tracking URI là \src{sqlite:///mlflow.db} và chọn experiment \src{predictive-maintenance-ai4i}. Mỗi mô hình được khớp trong một MLflow run tên tương ứng. Run lưu tên mô hình, seed, số bản ghi train và validation, ngưỡng đã chọn, các metric validation. Sau khi chọn XGBoost, chương trình ghi thêm metric test và đính kèm mô hình đã xuất vào run được chọn. Giao diện MLflow cho phép so sánh các run và xem cùng một định nghĩa chỉ số \cite{mlflow}.
+\section{DVC: pipeline năm stage}
+\src{dvc.yaml} có năm stage nối thành một DAG. \src{download} tải CSV gốc. \src{prepare} gán trạng thái, xuất \src{data/processed/ai4i_failure_states.csv} và \src{artifacts/label_summary.json}. \src{train} phụ thuộc dữ liệu đã gán nhãn, mã huấn luyện, quy tắc quyết định, mã đặc trưng, mã chia tập, \src{pyproject.toml} và các mục tham số \src{seed}, \src{split}, \src{train}, \src{mlflow}; nó xuất mô hình, metric, tập tham chiếu, khai báo \src{scores.json} là tệp metric và hai tệp CSV là dữ liệu đồ thị. \src{monitor_demo} tạo hai lô thử và chạy monitor. \src{report} kiểm tra chéo hiện vật và xuất bằng chứng; các đầu ra của nó được đánh dấu \src{cache: false} để Git theo dõi trực tiếp. DVC dùng trạng thái phụ thuộc và khóa trong \src{dvc.lock} để biết khi nào cần chạy lại \cite{dvc}.
 
-SQLite cục bộ là lựa chọn đơn giản cho một máy; tệp database nằm ngoài Git. Khi nhiều thành viên cần cùng một lịch sử, nhóm phải dùng tracking server có kho backend và artifact chung, kiểm soát quyền truy cập và sao lưu. Cũng cần quy ước tên run, tag phiên bản dữ liệu và mã Git nếu quy mô thử nghiệm tăng. Báo cáo hiện tại không tuyên bố đã có model registry hay quy trình chuyển trạng thái mô hình sang production.
+\begin{lstlisting}[language={},caption={Trích stage train trong \src{dvc.yaml}},label={lst:dvc}]
+train:
+  cmd: python -m predictive_maintenance.train
+  deps: [data/processed/ai4i_failure_states.csv,
+         src/predictive_maintenance/train.py,
+         src/predictive_maintenance/decision.py, ...]
+  params: [seed, split, train, mlflow]
+  outs: [artifacts/model.joblib, artifacts/reference.csv,
+         artifacts/metrics.json]
+  metrics: [artifacts/scores.json]
+  plots: [artifacts/plots/confusion_test.csv,
+          artifacts/plots/threshold_validation.csv]
+\end{lstlisting}
+Ví dụ, đổi thứ tự ưu tiên gán nhãn làm \src{prepare} và mọi stage sau lỗi thời nhưng không buộc tải lại dữ liệu; đổi \src{monitor.ks_threshold} chỉ chạy lại \src{monitor_demo} và \src{report}. \src{dvc metrics show} in bảng chỉ số chính từ \src{scores.json}; \src{dvc metrics diff} và \src{dvc params diff} so sánh với một commit khác; \src{dvc plots show} dựng ma trận nhầm lẫn theo mẫu \src{confusion} và đường $F_2$ theo ngưỡng. Hiện dự án chưa có DVC remote, nên người clone repository phải chạy lại pipeline từ nguồn UCI; SHA-256 của dữ liệu gốc hỗ trợ phát hiện sai khác.
+
+\section{MLflow: dấu vết thí nghiệm và Model Registry}
+Chương trình đọc tracking URI từ biến môi trường \src{MLFLOW_TRACKING_URI}, mặc định \src{sqlite:///mlflow.db}, và chọn experiment \src{predictive-maintenance-failure-state}. Mỗi mô hình được khớp trong một MLflow run tên tương ứng. Run lưu tên mô hình, seed, số bản ghi, tiêu chí chọn, cách cân bằng lớp, các siêu tham số, ngưỡng đã chọn và metric validation (tổng hợp, cảnh báo và từng trạng thái); tag ghi commit Git và MD5 dữ liệu. Run của mô hình được chọn nhận thêm metric test, mô hình với signature, \src{metrics.json} và dữ liệu đồ thị. Giao diện MLflow cho phép so sánh các run và xem cùng một định nghĩa chỉ số \cite{mlflow}.
+
+Mô hình được chọn được đăng ký vào Model Registry. Mỗi lần \src{dvc repro} huấn luyện lại tạo một phiên bản mới, alias \src{champion} chuyển sang phiên bản đó, và bundle \src{model.joblib} ghi chuỗi \src{predictive-maintenance-failure-state/<phiên bản>} để API trả về trong mỗi phản hồi. Nhờ vậy có thể biết một dự đoán trong nhật ký do phiên bản nào tạo ra. Nhóm đã kiểm tra rằng \src{mlflow.pyfunc.load_model("models:/predictive-maintenance-failure-state@champion")} nạp được mô hình và trả ma trận xác suất năm cột. Signature giữ kiểu số nguyên cho tốc độ quay và hao mòn: khi thử khai báo các cột này là số thực, MLflow từ chối đầu vào kiểu nguyên với lỗi ``không thể chuyển an toàn'', nên signature được để khớp với hợp đồng API.
+
+SQLite cục bộ là lựa chọn đơn giản cho một máy; tệp database nằm ngoài Git. Khi nhiều thành viên cần cùng một lịch sử, \src{docker-compose.yml} dựng MLflow tracking server với kho artifact được proxy (\src{--serve-artifacts}); chỉ cần đặt \src{MLFLOW_TRACKING_URI=http://127.0.0.1:5000} trước khi chạy pipeline. Nhóm đã thử chạy huấn luyện với một tracking server cục bộ theo đúng cấu hình đó: run, mô hình và Registry được ghi qua HTTP và artifact nằm trong thư mục của server. Cách này cũng tránh được vấn đề SQLite cục bộ lưu đường dẫn artifact tuyệt đối theo máy tạo ra nó.
 
 \section{FastAPI và hợp đồng suy luận}
-Ứng dụng định nghĩa \src{GET /health} và \src{POST /predict}. Đầu vào POST là một đối tượng gồm \src{type}, \src{air_temperature}, \src{process_temperature}, \src{rotational_speed}, \src{torque}, \src{tool_wear}. Pydantic từ chối thiếu trường, sai kiểu hoặc giá trị nằm ngoài miền kiểm tra cơ bản. Sau khi ánh xạ sang tên cột huấn luyện, API trả \src{failure_probability}, \src{predicted_failure} và \src{threshold}. Tải mô hình có cache trong quá trình chạy để không đọc tệp cho mọi yêu cầu.
+Ứng dụng định nghĩa \src{GET /health}, \src{GET /model-info}, \src{POST /predict} và \src{POST /predict/batch}. Đầu vào là đối tượng gồm \src{type}, \src{air_temperature}, \src{process_temperature}, \src{rotational_speed}, \src{torque}, \src{tool_wear}; endpoint lô nhận trường \src{readings} là danh sách từ 1 đến 1.000 đối tượng như vậy. Pydantic từ chối thiếu trường, sai kiểu hoặc giá trị nằm ngoài miền kiểm tra cơ bản với mã 422. Tải mô hình có cache trong quá trình chạy để không đọc tệp cho mọi yêu cầu, và kiểm tra danh sách trạng thái trong bundle khớp hợp đồng.
 
-\begin{lstlisting}[language={},caption={Ví dụ yêu cầu và phản hồi API},label={lst:api}]
+\begin{lstlisting}[language={},caption={Ví dụ yêu cầu và phản hồi API (giá trị xác suất được làm tròn)},label={lst:api}]
 POST /predict
-{"type":"L","air_temperature":298.1,
- "process_temperature":308.6,"rotational_speed":1551,
- "torque":42.8,"tool_wear":0}
+{"type":"L","air_temperature":302.5,
+ "process_temperature":310.9,"rotational_speed":1310,
+ "torque":59.0,"tool_wear":120}
 
-{"failure_probability": <gia tri thuc>,
- "predicted_failure": <true hoac false>,
- "threshold": 0.15}
+{"predicted_state": "HDF",
+ "state_description": "Heat dissipation failure",
+ "state_probabilities": {"No Failure": 0.006, "TWF": 0.000,
+     "HDF": 0.993, "PWF": 0.000, "OSF": 0.000},
+ "failure_probability": 0.994, "alert": true,
+ "threshold": 0.87,
+ "model_version": "predictive-maintenance-failure-state/<n>"}
 \end{lstlisting}
-Listing~\ref{lst:api} cố ý để trống xác suất cụ thể vì đó là kết quả phụ thuộc hiện vật mô hình và không được ghi nhận như một số liệu cố định của báo cáo. Trường ngưỡng thực tế trong JSON có thể hiển thị gần 0,15 do biểu diễn số thực dấu phẩy động. Xác thực hiện tại chỉ kiểm tra miền giá trị rộng, chưa kiểm tra giới hạn vật lý phù hợp từng thiết bị; nếu áp dụng thực tế, hợp đồng cần giới hạn và đơn vị đo được thống nhất với hệ thống thu thập.
+Bản ghi trong Listing~\ref{lst:api} có chênh lệch nhiệt độ 8,4 K và tốc độ 1.310 vòng/phút, nằm trong vùng HDF theo cơ chế sinh dữ liệu; mô hình gọi đúng trạng thái này khi nhóm chạy thử dịch vụ. Xác suất cụ thể phụ thuộc hiện vật mô hình và không được ghi nhận như số liệu cố định của báo cáo. Xác thực hiện tại chỉ kiểm tra miền giá trị rộng, chưa kiểm tra giới hạn vật lý phù hợp từng thiết bị.
 
-\section{Docker và đóng gói dịch vụ}
-Dockerfile bắt đầu từ \src{python:3.13-slim}, sao chép cấu hình phụ thuộc và mã nguồn, cài gói cho API, rồi chạy Uvicorn trên cổng 8000 \cite{docker}. Tệp yêu cầu riêng cho API tránh cài MLflow, DVC và công cụ vẽ hình vào image phục vụ. Mô hình không được đóng sẵn trong image; khi chạy container, thư mục \src{artifacts} từ máy chủ được gắn vào \src{/app/artifacts} ở chế độ chỉ đọc. Điều này cho phép thay hiện vật mô hình mà không sửa mã image, nhưng người triển khai phải bảo đảm mô hình được sinh từ phiên bản package tương thích và được kiểm tra trước khi gắn.
+Mỗi dự đoán được nối vào nhật ký \src{logs/predictions.jsonl} (đường dẫn đặt bằng \src{PREDICTION_LOG}, để trống để tắt): một dòng JSON gồm thời điểm, phiên bản mô hình, sáu thuộc tính với tên cột huấn luyện, trạng thái dự đoán, xác suất có hỏng và cờ cảnh báo. Ghi tệp được bảo vệ bằng khóa vì FastAPI chạy endpoint đồng bộ trên nhiều luồng. Lỗi ghi nhật ký chỉ sinh cảnh báo trong log tiến trình, không làm hỏng phản hồi; một kiểm thử tự động khẳng định điều này.
 
-\begin{lstlisting}[language={},caption={Dựng và chạy API trong Docker},label={lst:docker}]
-docker build -t predictive-maintenance-api .
-docker run --rm -p 8000:8000 \
-  -v "${PWD}/artifacts:/app/artifacts:ro" \
-  predictive-maintenance-api
+\section{Docker và docker-compose}
+Dockerfile bắt đầu từ \src{python:3.13-slim}, cài các gói trong \src{requirements-api.txt} (gồm bản XGBoost chỉ dùng CPU) rồi cài package không kèm phụ thuộc, tạo người dùng \src{app} không có quyền root và chạy Uvicorn trên cổng 8000 \cite{docker}. \src{HEALTHCHECK} gọi \src{/health} bằng thư viện chuẩn của Python vì image slim không có curl. Mô hình không được đóng sẵn trong image; khi chạy container, thư mục \src{artifacts} được gắn vào \src{/app/artifacts} ở chế độ chỉ đọc và thư mục \src{logs} được gắn để nhật ký dự đoán nằm ở máy chủ, nơi monitor đọc được.
+
+\begin{lstlisting}[language={},caption={Chạy API và MLflow server bằng docker-compose},label={lst:docker}]
+docker compose up -d mlflow
+$env:MLFLOW_TRACKING_URI = "http://127.0.0.1:5000"
+dvc repro --force train
+docker compose up -d --build api
 \end{lstlisting}
-Lệnh gắn volume trong Listing~\ref{lst:docker} mang tính minh họa cho shell có cú pháp tương ứng; README có phiên bản PowerShell một dòng. Container trả 503 ở \src{/health} nếu chưa tìm thấy hiện vật. Docker tạo môi trường chạy đồng nhất hơn giữa máy, nhưng không bảo đảm chất lượng mô hình khi dữ liệu triển khai khác dữ liệu phát triển.
+Container trả 503 ở \src{/health} nếu chưa tìm thấy hiện vật. Docker tạo môi trường chạy đồng nhất hơn giữa các máy, nhưng không bảo đảm chất lượng mô hình khi dữ liệu triển khai khác dữ liệu phát triển. Máy dùng để viết báo cáo chưa cài Docker, nên việc dựng image được kiểm chứng bằng job CI trên GitHub Actions thay vì chạy cục bộ.
 
-\section{Kiểm thử tự động và bằng chứng}
-Workflow GitHub Actions chạy khi push hoặc mở pull request. Nó checkout mã, chuẩn bị Python 3.12, cài gói với phần \src{dev} rồi chạy \src{pytest} \cite{actions}. Đây là bước kiểm soát hồi quy ở mức mã, không chạy toàn bộ huấn luyện vì pipeline còn phụ thuộc dữ liệu tải ngoài và thời gian huấn luyện. Kiểm thử API và các hàm xử lý giúp phát hiện lỗi schema và thay đổi hành vi cơ bản. Trong một hệ thống triển khai thật, cần thêm kiểm thử trên dữ liệu đại diện, kiểm tra chất lượng mô hình theo ngưỡng chấp nhận và thử image trong môi trường gần production; các gợi ý này phù hợp với quan điểm về kiểm thử hệ thống ML \cite{breck2017}.
+\section{Kiểm thử tự động và tích hợp liên tục}
+Bộ kiểm thử có 19 ca. Nhóm kiểm thử hợp đồng dữ liệu kiểm tra từng nhánh của quy tắc gán nhãn (một chế độ, ưu tiên khi chồng lấn, RNF, bản ghi không rõ chế độ), từ chối cờ không nhị phân và trạng thái lạ, và khẳng định các cờ chế độ hỏng không bao giờ thành đặc trưng. Nhóm kiểm thử quy tắc quyết định dùng ma trận xác suất cố định. Nhóm kiểm thử API dùng mô hình giả để kiểm tra phản hồi, endpoint lô, \src{/model-info}, xác thực đầu vào, mã 503 khi thiếu mô hình, nội dung nhật ký và việc lỗi ghi nhật ký không chặn dự đoán. Nhóm kiểm thử giám sát kiểm tra lô không đổi, lô dịch chuyển, giá trị không hợp lệ, đọc nhật ký JSON lines và ghi đè ngưỡng. Cuối cùng, một kiểm thử huấn luyện đầu-cuối chạy toàn bộ \src{train} trên 560 bản ghi tổng hợp với SQLite tạm, kiểm tra mô hình được chọn, ma trận nhầm lẫn $5\times5$, nội dung \src{metrics.json}, bundle và alias \src{champion} trong Registry.
 
-\src{python -m predictive_maintenance.report} tạo \src{reports/evidence.json}, \src{evidence.md} và hai hình về kết quả mô hình, giám sát. Chương trình đối chiếu kết quả từ bundle với tệp metric, giúp phát hiện nếu một tệp bị thay mà tệp kia chưa cập nhật. \src{latex-report/generate_assets.py} tạo các bảng và hình bổ sung trực tiếp từ cùng hiện vật. Cả hai bước là công cụ lập báo cáo, không thay thế kiểm thử độc lập của mô hình.
+Workflow GitHub Actions có ba job \cite{actions}. Job \src{lint} chạy ruff. Job \src{test} cài package với phần \src{train}, \src{report} và \src{dev}, chạy toàn bộ pytest và \src{dvc dag} để bảo đảm định nghĩa pipeline hợp lệ. Job \src{docker} chạy sau khi test qua: dựng image, khởi động container không có mô hình và chờ \src{/health} trả 503, tức là dịch vụ khởi động được và báo thiếu hiện vật thay vì sập. CI không huấn luyện trên dữ liệu thật vì pipeline phụ thuộc dữ liệu tải ngoài; kiểm thử trên dữ liệu tổng hợp bù lại phần nào. Trong một hệ thống triển khai thật, cần thêm kiểm tra chất lượng mô hình theo ngưỡng chấp nhận trên dữ liệu đại diện \cite{breck2017}.
 
+\src{python -m predictive_maintenance.report} (stage \src{report}) tạo \src{reports/evidence.json}, \src{evidence.md} và hai hình về kết quả mô hình, giám sát. \src{latex-report/generate_assets.py} tạo các bảng và hình của báo cáo này từ cùng hiện vật, sau khi kiểm tra dấu băm dữ liệu, sự trùng khớp giữa metric và bằng chứng, việc bundle tái tạo đúng ma trận nhầm lẫn test và ngưỡng đã lưu đúng là cực đại $F_2$ trên validation.

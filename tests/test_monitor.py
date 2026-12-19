@@ -54,3 +54,32 @@ def test_invalid_values_raise_quality_alert(tmp_path):
     report = _compare(tmp_path, reference, current)
     assert report["data_quality_alert"]
     assert report["quality_issues"] == {"Type": 1, "Torque [Nm]": 1}
+
+
+def test_api_log_is_accepted_and_summarised(tmp_path):
+    reference = _reference()
+    reference_path = tmp_path / "reference.csv"
+    reference.to_csv(reference_path, index=False)
+    log = reference.copy()
+    log["predicted_state"] = ["No Failure"] * (len(log) - 30) + ["HDF"] * 30
+    log["alert"] = log["predicted_state"] != "No Failure"
+    log["model_version"] = "test/1"
+    log_path = tmp_path / "predictions.jsonl"
+    log.to_json(log_path, orient="records", lines=True)
+    report = compare(reference_path, log_path, tmp_path / "report.json")
+    assert report["status"] == "ok"
+    assert report["predictions"]["state_share"]["HDF"] == 30 / len(log)
+    assert report["predictions"]["alert_rate"] == 30 / len(log)
+    assert report["predictions"]["model_versions"] == ["test/1"]
+
+
+def test_thresholds_can_be_overridden(tmp_path):
+    reference = _reference()
+    current = reference.copy()
+    current["Air temperature [K]"] += 0.5
+    reference_path, current_path = tmp_path / "reference.csv", tmp_path / "current.csv"
+    reference.to_csv(reference_path, index=False)
+    current.to_csv(current_path, index=False)
+    strict = compare(reference_path, current_path, tmp_path / "strict.json",
+                     thresholds={"ks_threshold": 0.05, "p_value_threshold": 0.5})
+    assert "Air temperature [K]" in strict["drifted_features"]

@@ -1,0 +1,40 @@
+seed: 42
+
+split:
+  test_size: 0.2
+  validation_size: 0.2
+
+train:
+  # macro_f1 (decision rule below) or macro_average_precision (threshold-free)
+  selection_metric: macro_f1
+  # The alert threshold on P(any failure) maximises F-beta on validation.
+  alert_beta: 2
+  threshold_grid:
+    start: 0.05
+    stop: 0.95
+    num: 91
+  models:
+    logistic_regression:
+      C: 1.0
+      max_iter: 3000
+    random_forest:
+      n_estimators: 300
+      min_samples_leaf: 2
+    xgboost:
+      n_estimators: 300
+      max_depth: 4
+      learning_rate: 0.05
+      subsample: 0.9
+      colsample_bytree: 0.9
+
+mlflow:
+  experiment: predictive-maintenance-failure-state
+  registered_model: predictive-maintenance-failure-state
+  alias: champion
+
+monitor:
+  rows: 500
+  min_rows: 100
+  ks_threshold: 0.20
+  p_value_threshold: 0.01
+  tv_threshold: 0.10

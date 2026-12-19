@@ -12,55 +12,58 @@
 
 ## 1. Đặt vấn đề và mục tiêu
 
-- Bài toán: phân loại trạng thái hỏng máy tại một bản ghi cảm biến của bộ dữ liệu AI4I 2020.
-- Mục tiêu MLOps: tái tạo dữ liệu và huấn luyện, theo dõi thí nghiệm, đóng gói API, kiểm tra tự động và phát hiện thay đổi phân phối đầu vào.
+- Bài toán: phân loại trạng thái hỏng máy (`No Failure`, `TWF`, `HDF`, `PWF`, `OSF`) tại một bản ghi cảm biến của bộ dữ liệu AI4I 2020.
+- Mục tiêu MLOps: tái tạo dữ liệu, nhãn và huấn luyện bằng DVC, theo dõi thí nghiệm và đăng ký mô hình bằng MLflow, đóng gói API, kiểm tra tự động, giám sát dữ liệu đầu vào và phân bố dự đoán.
 - Phạm vi: demo trên dữ liệu mô phỏng; không dự báo remaining useful life và không triển khai ở nhà máy thật.
 
 ## 2. Dữ liệu và phương pháp
 
 - Nguồn: UCI AI4I 2020, DOI 10.24432/C5HS5C, CC BY 4.0. SHA-256 của tệp CSV ở `evidence.md`.
-- Sáu đặc trưng đầu vào và nhãn `Machine failure`; loại bỏ định danh và năm nhãn nguyên nhân hỏng để tránh rò rỉ.
-- Chia stratified 64% train, 16% validation, 20% test với seed 42. Nêu rõ đây không phải kiểm chứng dự báo theo chuỗi thời gian.
-- Ba mô hình: Logistic Regression, Random Forest, XGBoost. Chọn mô hình theo PR-AUC trên validation; chọn ngưỡng theo F2 trên validation vì lỗi hỏng hiếm và muốn ưu tiên recall.
-- Bảng kết quả và hình PR curve, ma trận nhầm lẫn lấy từ `evidence.md`.
+- Gán nhãn từ các cờ chế độ hỏng: nhiều cờ thì theo thứ tự ưu tiên TWF > HDF > PWF > OSF; chỉ RNF thì `No Failure`; `Machine failure = 1` không có cờ thì loại (9 bản ghi). Còn 9.991 bản ghi.
+- Sáu đặc trưng đầu vào; các cờ chế độ hỏng chỉ dùng tạo nhãn, không bao giờ là đầu vào.
+- Chia phân tầng theo trạng thái 64% train, 16% validation, 20% test với seed 42.
+- Ba mô hình có cân bằng lớp: Logistic Regression, Random Forest, XGBoost. Quy tắc quyết định: cảnh báo khi 1 − P(No Failure) ≥ ngưỡng (chọn theo F2 trên validation), rồi gọi tên chế độ có xác suất lớn nhất. Chọn mô hình theo macro-F1 trên validation.
 
 ## 3. Kiến trúc và quy trình vận hành
 
 ```mermaid
 flowchart LR
-    UCI[UCI AI4I CSV] --> DVC[DVC download và train]
-    DVC --> Model[model.joblib]
-    DVC --> Ref[reference.csv từ train]
-    DVC --> MLflow[MLflow SQLite: tham số và metrics]
+    UCI[UCI AI4I CSV] --> Prepare[DVC prepare: gán 5 trạng thái]
+    Prepare --> Train[DVC train]
+    Params[params.yaml] --> Train
+    Train --> Model[model.joblib]
+    Train --> Ref[reference.csv]
+    Train --> MLflow[MLflow runs + Model Registry @champion]
     Model --> API[FastAPI trong Docker]
-    Ref --> Monitor[Giám sát theo lô]
+    API --> Log[predictions.jsonl]
+    Ref --> Monitor[Giám sát]
+    Log --> Monitor
     Batch[CSV dữ liệu mới] --> Monitor
-    Monitor --> Drift[drift_report.json]
-    Git[GitHub Actions] --> Tests[Kiểm tra mã và API]
+    Monitor --> Report[monitoring JSON + evidence]
+    Git[GitHub Actions] --> Tests[ruff, pytest, dvc dag, docker build]
 ```
 
-- DVC lưu định nghĩa pipeline và hash sản phẩm trong `dvc.lock`; cache hiện ở máy cục bộ, chưa có remote DVC. Người clone repository chạy `dvc repro` để tải lại dữ liệu từ UCI và huấn luyện.
-- MLflow ghi thí nghiệm trong SQLite cục bộ; Git không chứa database MLflow hay mô hình nhị phân. Mô hình được chọn được lưu trong MLflow run và xuất ra artifact cho API.
-- Docker image chỉ chứa các thư viện cần cho API, dùng XGBoost CPU. API có `/health` và `/predict`.
-- Giám sát so sánh dữ liệu mới với tập train; báo cáo `ok` hoặc `alert` theo từng đặc trưng và kiểm tra giá trị không hợp lệ.
+- DVC: năm stage, tham số trong `params.yaml`, metric `scores.json`, plots ma trận nhầm lẫn và đường F2; cache cục bộ, chưa có remote.
+- MLflow: SQLite cục bộ mặc định hoặc tracking server trong docker-compose; mô hình được chọn đăng ký với alias `champion`, tag commit Git và MD5 dữ liệu.
+- API: `/health`, `/model-info`, `/predict`, `/predict/batch`; ghi nhật ký dự đoán cho monitor.
 
 ## 4. Thực nghiệm và kết quả
 
-- Bảng so sánh ba mô hình trên validation trong `evidence.md`.
-- PR-AUC, precision, recall, F1, F2, ROC-AUC, ma trận nhầm lẫn của XGBoost trên test trong `evidence.md`.
-- Demo drift: một lô 500 bản ghi giữ nguyên và một lô 500 bản ghi được cố ý thay đổi ba đặc trưng. Dùng bảng và hình trong `evidence.md`.
-- Demo tái tạo: `dvc repro` → MLflow UI → Docker API → lệnh monitor → `python -m predictive_maintenance.report`.
+- Bảng so sánh ba mô hình trên validation, chỉ số theo trạng thái và ma trận nhầm lẫn 5×5 trên test trong `evidence.md`.
+- Điểm chính: HDF/PWF/OSF có F1 ≈ 0,84–0,86; TWF gần như không phân biệt được (giới hạn của dữ liệu); khi đã cảnh báo, mô hình gọi đúng chế độ 50/51 lần.
+- Demo drift: lô 500 bản ghi giữ nguyên trả `ok`, lô bị thay đổi ba đặc trưng trả `alert` đúng ba đặc trưng đó.
+- Demo tái tạo: `dvc repro` → `dvc metrics show` → MLflow UI (Models) → API → monitor trên nhật ký API.
 
 ## 5. Thảo luận và giới hạn
 
-- Tỷ lệ hỏng thấp, vì vậy accuracy đơn lẻ không đủ để đánh giá khả năng phát hiện lỗi.
-- Bộ dữ liệu mô phỏng và nhãn hỏng tại thời điểm hiện tại; kết quả không chuyển trực tiếp sang máy thật hay dự báo trước một khoảng thời gian.
-- Ngưỡng drift là ngưỡng minh họa. Drift đầu vào chưa chứng minh chất lượng mô hình giảm; cần nhãn thật và giám sát precision/recall theo thời gian.
-- Chưa có lịch tự động huấn luyện lại, DVC remote, máy chủ MLflow chung hoặc triển khai API công khai. Đây là các hướng mở rộng nếu môn học yêu cầu.
+- Lớp hỏng rất nhỏ; accuracy và weighted-F1 không đủ để đánh giá; chỉ số theo lớp dao động mạnh.
+- Bộ dữ liệu mô phỏng, chế độ hỏng sinh bởi quy tắc ngưỡng; nhãn tại thời điểm hiện tại, không phải dự báo trước.
+- Thứ tự ưu tiên gán nhãn là lựa chọn của nhóm; xác suất không hiệu chuẩn.
+- Chưa có DVC remote, cổng so sánh trước khi chuyển alias `champion`, lịch huấn luyện lại hay triển khai API công khai.
 
 ## 6. Nguồn tham khảo
 
 - [UCI AI4I 2020 Dataset](https://archive.ics.uci.edu/dataset/601/ai4i).
-- [MLflow Experiment Tracking](https://mlflow.org/docs/latest/tracking/).
+- [MLflow Tracking](https://mlflow.org/docs/latest/tracking/) và [Model Registry](https://mlflow.org/docs/latest/ml/model-registry/).
 - [DVC User Guide](https://doc.dvc.org/user-guide).
 - [XGBoost Installation Guide](https://xgboost.readthedocs.io/en/latest/install.html).

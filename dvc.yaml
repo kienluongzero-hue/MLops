@@ -5,15 +5,90 @@ stages:
       - src/predictive_maintenance/data.py
     outs:
       - data/raw/ai4i2020.csv
+
+  prepare:
+    cmd: python -m predictive_maintenance.prepare
+    deps:
+      - data/raw/ai4i2020.csv
+      - src/predictive_maintenance/prepare.py
+      - src/predictive_maintenance/features.py
+    outs:
+      - data/processed/ai4i_failure_states.csv
+      - artifacts/label_summary.json
+
   train:
     cmd: python -m predictive_maintenance.train
     deps:
-      - data/raw/ai4i2020.csv
+      - data/processed/ai4i_failure_states.csv
       - src/predictive_maintenance/train.py
+      - src/predictive_maintenance/decision.py
       - src/predictive_maintenance/features.py
       - src/predictive_maintenance/splits.py
       - pyproject.toml
+    params:
+      - seed
+      - split
+      - train
+      - mlflow
     outs:
       - artifacts/model.joblib
-      - artifacts/metrics.json
       - artifacts/reference.csv
+      - artifacts/metrics.json
+    metrics:
+      - artifacts/scores.json
+    plots:
+      - artifacts/plots/confusion_test.csv
+      - artifacts/plots/threshold_validation.csv
+
+  monitor_demo:
+    cmd:
+      - python -m predictive_maintenance.simulate --output data/monitoring/normal.csv
+      - python -m predictive_maintenance.simulate --drift --output data/monitoring/drifted.csv
+      - python -m predictive_maintenance.monitor --current data/monitoring/normal.csv --output artifacts/monitoring/normal.json
+      - python -m predictive_maintenance.monitor --current data/monitoring/drifted.csv --output artifacts/monitoring/drifted.json
+    deps:
+      - data/processed/ai4i_failure_states.csv
+      - artifacts/reference.csv
+      - src/predictive_maintenance/simulate.py
+      - src/predictive_maintenance/monitor.py
+    params:
+      - seed
+      - split
+      - monitor
+    outs:
+      - data/monitoring/normal.csv
+      - data/monitoring/drifted.csv
+      - artifacts/monitoring/normal.json
+      - artifacts/monitoring/drifted.json
+
+  report:
+    cmd: python -m predictive_maintenance.report
+    deps:
+      - data/raw/ai4i2020.csv
+      - data/processed/ai4i_failure_states.csv
+      - artifacts/model.joblib
+      - artifacts/metrics.json
+      - artifacts/label_summary.json
+      - artifacts/monitoring/normal.json
+      - artifacts/monitoring/drifted.json
+      - src/predictive_maintenance/report.py
+    outs:
+      - reports/evidence.json:
+          cache: false
+      - reports/evidence.md:
+          cache: false
+      - reports/figures/model_evaluation.png:
+          cache: false
+      - reports/figures/drift_scores.png:
+          cache: false
+
+plots:
+  - artifacts/plots/confusion_test.csv:
+      template: confusion
+      x: predicted
+      y: actual
+      title: Test confusion matrix by failure state
+  - artifacts/plots/threshold_validation.csv:
+      x: threshold
+      y: f_beta
+      title: Alert threshold selection on validation (F2)

@@ -1,0 +1,32 @@
+# API + shared MLflow tracking server.
+# 1. docker compose up -d mlflow
+# 2. Train against the server so runs, models and the registry live in the mlflow-data volume:
+#      $env:MLFLOW_TRACKING_URI = "http://127.0.0.1:5000"; dvc repro --force train
+# 3. docker compose up -d --build api      (needs artifacts/model.joblib from step 2)
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.18.0
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+      --serve-artifacts
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      MODEL_PATH: /app/artifacts/model.joblib
+      PREDICTION_LOG: /app/logs/predictions.jsonl
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+      - ./logs:/app/logs
+    restart: unless-stopped
+
+volumes:
+  mlflow-data:
